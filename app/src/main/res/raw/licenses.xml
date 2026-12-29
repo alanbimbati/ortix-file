@@ -15,6 +15,41 @@
     </notice>
 
     <notice>
+        <name>FairScan</name>
+        <url>https://github.com/pynicolas/FairScan</url>
+        <copyright>Copyright 2025-2026 The FairScan authors</copyright>
+        <license>GNU General Public License 3.0</license>
+    </notice>
+
+    <notice>
+        <name>FairScan segmentation model</name>
+        <url>https://github.com/pynicolas/fairscan-segmentation-model</url>
+        <copyright>Copyright 2025 The FairScan authors</copyright>
+        <license>GNU General Public License 3.0</license>
+    </notice>
+
+    <notice>
+        <name>OpenCV</name>
+        <url>https://github.com/opencv/opencv</url>
+        <copyright>Copyright 2000 The OpenCV authors</copyright>
+        <license>Apache Software License 2.0</license>
+    </notice>
+
+    <notice>
+        <name>LiteRT</name>
+        <url>https://github.com/google-ai-edge/LiteRT</url>
+        <copyright>Copyright 2024 Google LLC</copyright>
+        <license>Apache Software License 2.0</license>
+    </notice>
+
+    <notice>
+        <name>AndroidX CameraX</name>
+        <url>https://developer.android.com/jetpack/androidx/releases/camera</url>
+        <copyright>Copyright 2019 The Android Open Source Project</copyright>
+        <license>Apache Software License 2.0</license>
+    </notice>
+
+    <notice>
         <name>AndroidSVG</name>
         <url>https://github.com/BigBadaboom/androidsvg</url>
         <copyright>Copyright 2013 Paul LeBeau, Cave Rock Software Ltd.</copyright>
@@ -243,5 +278,19 @@
         <url>https://mina.apache.org/ftpserver-project/index.html</url>
         <copyright>Copyright 2003 The Apache Software Foundation</copyright>
         <license>Apache Software License 2.0</license>
+    </notice>
+
+    <notice>
+        <name>ZXing</name>
+        <url>https://github.com/zxing/zxing</url>
+        <copyright>Copyright 2007 ZXing authors</copyright>
+        <license>Apache Software License 2.0</license>
+    </notice>
+
+    <notice>
+        <name>Syncthing</name>
+        <url>https://github.com/syncthing/syncthing</url>
+        <copyright>Copyright 2014 The Syncthing Authors</copyright>
+        <license>Mozilla Public License 2.0</license>
     </notice>
 </notices>

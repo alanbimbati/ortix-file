@@ -17,6 +17,9 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import coil.dispose
 import coil.load
+import it.ortix.file.ui.aspetto
+import it.ortix.file.ui.nota
+import it.ortix.file.ui.SyncBadgeView
 import java8.nio.file.Path
 import me.zhanghai.android.fastscroll.PopupTextProvider
 import me.zhanghai.android.files.R
@@ -32,6 +35,7 @@ import me.zhanghai.android.files.file.formatShort
 import me.zhanghai.android.files.file.iconRes
 import me.zhanghai.android.files.file.isApk
 import me.zhanghai.android.files.provider.archive.isArchivePath
+import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.provider.common.isEncrypted
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.ui.AnimatedListAdapter
@@ -317,16 +321,27 @@ class FileListAdapter(
             }
         }
         holder.nameText.text = file.name
-        holder.descriptionText?.text = if (isDirectory) {
+        // Ortix File: directories say their sync state in words, files keep date and size and add a
+        // short warning when the icon alone would promise too much.
+        val fileDescription = if (isDirectory || holder.descriptionText == null) {
             null
         } else {
-            val context = holder.descriptionText!!.context
-            val lastModificationTime = attributes.lastModifiedTime().toInstant()
-                .formatShort(context)
-            val size = attributes.fileSize.formatHumanReadable(context)
-            val descriptionSeparator = context.getString(R.string.file_item_description_separator)
-            listOf(lastModificationTime, size).joinToString(descriptionSeparator)
+            val context = holder.descriptionText.context
+            listOf(
+                attributes.lastModifiedTime().toInstant().formatShort(context),
+                attributes.fileSize.formatHumanReadable(context)
+            )
         }
+        val descriptionSeparator =
+            holder.itemView.context.getString(R.string.file_item_description_separator)
+        holder.syncBadge.onSync = { sync ->
+            holder.descriptionText?.text = if (fileDescription == null) {
+                sync?.aspetto()?.text
+            } else {
+                (fileDescription + listOfNotNull(sync?.nota())).joinToString(descriptionSeparator)
+            }
+        }
+        holder.syncBadge.bind(file)
         val isArchivePath = path.isArchivePath
         menu.findItem(R.id.action_copy)
             .setTitle(if (isArchivePath) R.string.file_item_action_extract else R.string.copy)
@@ -335,6 +350,7 @@ class FileListAdapter(
         menu.findItem(R.id.action_extract).isVisible = file.isArchiveFile
         menu.findItem(R.id.action_archive).isVisible = !isArchivePath
         menu.findItem(R.id.action_add_bookmark).isVisible = isDirectory
+        menu.findItem(R.id.action_sync_status).isVisible = path.isLinuxPath
         holder.popupMenu.setOnMenuItemClickListener {
             when (it.itemId) {
                 R.id.action_open_with -> {
@@ -379,6 +395,10 @@ class FileListAdapter(
                 }
                 R.id.action_create_shortcut -> {
                     listener.createShortcut(file)
+                    true
+                }
+                R.id.action_sync_status -> {
+                    listener.showSyncStatus(file)
                     true
                 }
                 R.id.action_properties -> {
@@ -429,7 +449,8 @@ class FileListAdapter(
         val badgeImage: ImageView,
         val nameText: TextView,
         val descriptionText: TextView?,
-        val menuButton: ImageButton
+        val menuButton: ImageButton,
+        val syncBadge: SyncBadgeView
     ) : RecyclerView.ViewHolder(root) {
         constructor(binding: FileItemListBinding) : this(
             binding.root,
@@ -444,7 +465,8 @@ class FileListAdapter(
             binding.badgeImage,
             binding.nameText,
             binding.descriptionText,
-            binding.menuButton
+            binding.menuButton,
+            binding.syncBadge
         )
 
         constructor(binding: FileItemGridBinding) : this(
@@ -460,7 +482,8 @@ class FileListAdapter(
             binding.badgeImage,
             binding.nameText,
             null,
-            binding.menuButton
+            binding.menuButton,
+            binding.syncBadge
         )
 
         lateinit var popupMenu: PopupMenu
@@ -483,5 +506,6 @@ class FileListAdapter(
         fun addBookmark(file: FileItem)
         fun createShortcut(file: FileItem)
         fun showPropertiesDialog(file: FileItem)
+        fun showSyncStatus(file: FileItem)
     }
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nessun permesso sui file: è il caso più difficile, quello con lo spazio isolato. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Prova centro Ortix" android:theme="@android:style/Theme.DeviceDefault.DayNight">
+        <activity android:name="it.ortix.prova.ProvaActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name="it.ortix.prova.WidgetActivity" android:exported="true" />
+    </application>
+</manifest>

@@ -8,3 +8,9 @@
 /signing.properties
 .DS_Store
 *.iml
+__pycache__/
+/consegna/
+/app/src/main/jniLibs/*/libsyncthingnative.so
+/client/build
+/prova/build
+__pycache__/

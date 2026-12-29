@@ -16,6 +16,8 @@ import java8.nio.file.StandardOpenOption
 import java8.nio.file.attribute.BasicFileAttributeView
 import java8.nio.file.attribute.BasicFileAttributes
 import java8.nio.file.attribute.FileTime
+import it.ortix.file.CopiaSicura
+import me.zhanghai.android.files.provider.linux.isLinuxPath
 import java.io.IOException
 
 internal object ForeignCopyMove {
@@ -40,7 +42,15 @@ internal object ForeignCopyMove {
         }
         when {
             sourceAttributes.isRegularFile -> {
-                if (copyOptions.replaceExisting) {
+                // Ortix File: on local storage, write to a temporary file and then rename it, so that
+                // a failure never loses the existing target.
+                val isLocal = target.isLinuxPath
+                val writtenFile = if (isLocal) {
+                    target.resolveSibling(CopiaSicura.temporaryName())
+                } else {
+                    target
+                }
+                if (copyOptions.replaceExisting && !isLocal) {
                     target.deleteIfExists()
                 }
                 val openOptions = if (copyOptions.noFollowLinks) {
@@ -49,7 +59,7 @@ internal object ForeignCopyMove {
                     emptyArray()
                 }
                 source.newInputStream(*openOptions).use { inputStream ->
-                    val outputStream = target.newOutputStream(
+                    val outputStream = writtenFile.newOutputStream(
                         StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE
                     )
                     var successful = false
@@ -65,7 +75,7 @@ internal object ForeignCopyMove {
                         } finally {
                             if (!successful) {
                                 try {
-                                    target.deleteIfExists()
+                                    writtenFile.deleteIfExists()
                                 } catch (e: IOException) {
                                     e.printStackTrace()
                                 } catch (e: UnsupportedOperationException) {
@@ -73,6 +83,18 @@ internal object ForeignCopyMove {
                                 }
                             }
                         }
+                    }
+                }
+                if (isLocal) {
+                    try {
+                        if (copyOptions.replaceExisting) {
+                            writtenFile.moveTo(target, StandardCopyOption.REPLACE_EXISTING)
+                        } else {
+                            writtenFile.moveTo(target)
+                        }
+                    } catch (e: IOException) {
+                        writtenFile.deleteIfExists()
+                        throw e
                     }
                 }
             }

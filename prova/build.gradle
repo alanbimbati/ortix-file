@@ -1,0 +1,37 @@
+// App di prova del centro. Con -PprovaId si cambia pacchetto e con -PprovaChiavi la firma:
+// serve a verificare che impostori ed estranei vengano rifiutati.
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'it.ortix.prova'
+    buildToolsVersion = '37.0.0'
+    compileSdk = 37
+    compileSdkMinor = 2
+    defaultConfig {
+        applicationId findProperty('provaId') ?: 'it.ortix.prova'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1'
+    }
+    signingConfigs {
+        prova {
+            // Una chiave usa e getta, creata dallo script di prova fuori dal repository.
+            storeFile file(findProperty('provaChiavi') ?: "${System.getProperty('user.home')}/.cache/ortix-file-syncthing/prova.jks")
+            storePassword 'provaprova'
+            keyAlias 'prova'
+            keyPassword 'provaprova'
+        }
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.prova }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    implementation project(':client')
+}

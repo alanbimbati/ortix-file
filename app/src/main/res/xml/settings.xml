@@ -9,24 +9,33 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <PreferenceCategory android:title="@string/settings_interface_title">
+    <PreferenceCategory android:title="@string/ortix_impostazioni_sincronizzazione">
 
-        <me.zhanghai.android.files.settings.LocalePreference
-            android:key="@string/pref_key_locale"
-            android:title="@string/settings_locale_title" />
+        <Preference
+            android:key="ortix_cartelle"
+            android:title="@string/ortix_impostazioni_cartelle"
+            android:summary="@string/ortix_impostazioni_cartelle_nota"
+            android:persistent="false" />
 
-        <me.zhanghai.android.files.theme.custom.ThemeColorPreference
-            android:key="@string/pref_key_theme_color"
-            android:title="@string/settings_theme_color_title"
-            android:defaultValue="@string/pref_default_value_theme_color"
-            android:dependency="@string/pref_key_material_design_3"
-            android:summary="@string/settings_theme_color_summary" />
+        <Preference
+            android:key="ortix_dispositivi"
+            android:title="@string/ortix_impostazioni_dispositivi"
+            android:summary="@string/ortix_impostazioni_dispositivi_nota"
+            android:persistent="false" />
+
+        <Preference
+            android:key="ortix_condizioni"
+            android:title="@string/ortix_impostazioni_condizioni"
+            android:persistent="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/ortix_impostazioni_aspetto">
 
         <SwitchPreferenceCompat
-            android:key="@string/pref_key_material_design_3"
-            android:title="@string/settings_material_design_3_title"
-            android:defaultValue="@bool/pref_default_value_material_design_3"
-            android:disableDependentsState="true" />
+            android:key="@string/pref_key_colori_telefono"
+            android:title="@string/ortix_colori_telefono"
+            android:summary="@string/ortix_colori_telefono_nota"
+            android:defaultValue="@bool/pref_default_value_colori_telefono" />
 
         <rikka.preference.SimpleMenuPreference
             android:key="@string/pref_key_night_mode"
@@ -35,6 +44,62 @@
             android:entries="@array/settings_night_mode_entries"
             android:entryValues="@array/pref_entry_values_night_mode"
             app:useSimpleSummaryProvider="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/ortix_impostazioni_file">
+
+        <me.zhanghai.android.files.settings.DefaultDirectoryPreference
+            android:key="@string/pref_key_file_list_default_directory"
+            android:title="@string/settings_default_directory_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <me.zhanghai.android.files.settings.StoragesPreference
+            android:title="@string/settings_storages_title"
+            android:summary="@string/settings_storages_summary_empty" />
+
+        <me.zhanghai.android.files.settings.StandardDirectoriesPreference
+            android:title="@string/settings_standard_directories_title"
+            android:summary="@string/settings_standard_directories_summary_empty" />
+
+        <me.zhanghai.android.files.settings.BookmarkDirectoriesPreference
+            android:title="@string/settings_bookmark_directories_title"
+            android:summary="@string/settings_bookmark_directories_summary_empty" />
+    </PreferenceCategory>
+
+    <Preference
+        android:key="ortix_avanzate"
+        android:title="@string/ortix_impostazioni_avanzate"
+        android:summary="@string/ortix_impostazioni_avanzate_nota"
+        android:persistent="false" />
+
+    <PreferenceCategory
+        android:key="ortix_avanzate_voci"
+        android:title="@string/ortix_impostazioni_avanzate"
+        app:isPreferenceVisible="false">
+
+        <Preference
+            android:key="ortix_tecniche"
+            android:title="@string/ortix_impostazioni_tecniche"
+            android:summary="@string/ortix_impostazioni_tecniche_nota"
+            android:persistent="false" />
+
+        <me.zhanghai.android.files.settings.LocalePreference
+            android:key="@string/pref_key_locale"
+            android:title="@string/settings_locale_title" />
+
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_material_design_3"
+            android:title="@string/settings_material_design_3_title"
+            android:defaultValue="@bool/pref_default_value_material_design_3"
+            android:disableDependentsState="true" />
+
+        <me.zhanghai.android.files.theme.custom.ThemeColorPreference
+            android:key="@string/pref_key_theme_color"
+            android:title="@string/settings_theme_color_title"
+            android:defaultValue="@string/pref_default_value_theme_color"
+            android:dependency="@string/pref_key_material_design_3"
+            android:summary="@string/settings_theme_color_summary" />
 
         <SwitchPreferenceCompat
             android:key="@string/pref_key_black_night_mode"
@@ -53,26 +118,6 @@
             android:entries="@array/settings_file_name_ellipsize_entries"
             android:entryValues="@array/pref_entry_values_file_name_ellipsize"
             app:useSimpleSummaryProvider="true" />
-    </PreferenceCategory>
-
-    <PreferenceCategory android:title="@string/settings_behavior_title">
-
-        <me.zhanghai.android.files.settings.DefaultDirectoryPreference
-            android:key="@string/pref_key_file_list_default_directory"
-            android:title="@string/settings_default_directory_title"
-            app:useSimpleSummaryProvider="true" />
-
-        <me.zhanghai.android.files.settings.StoragesPreference
-            android:title="@string/settings_storages_title"
-            android:summary="@string/settings_storages_summary_empty" />
-
-        <me.zhanghai.android.files.settings.StandardDirectoriesPreference
-            android:title="@string/settings_standard_directories_title"
-            android:summary="@string/settings_standard_directories_summary_empty" />
-
-        <me.zhanghai.android.files.settings.BookmarkDirectoriesPreference
-            android:title="@string/settings_bookmark_directories_title"
-            android:summary="@string/settings_bookmark_directories_summary_empty" />
 
         <me.zhanghai.android.files.settings.RootStrategyPreference
             android:key="@string/pref_key_root_strategy"

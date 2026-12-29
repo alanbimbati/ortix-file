@@ -18,6 +18,8 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
+import it.ortix.file.CopiaSicura
+import it.ortix.file.cestino.Cestino
 import java8.nio.file.CopyOption
 import java8.nio.file.DirectoryIteratorException
 import java8.nio.file.FileAlreadyExistsException
@@ -938,6 +940,25 @@ private fun FileJob.create(path: Path, createDirectory: Boolean) {
             }
         }
     } while (retry)
+}
+
+/** Ortix File: moves to the trash instead of deleting. */
+class TrashFileJob(private val paths: List<Path>) : FileJob() {
+    @Throws(IOException::class)
+    override fun run() {
+        for (path in paths) {
+            try {
+                Cestino.moveToTrash(path.toFile())
+            } catch (e: IOException) {
+                e.printStackTrace()
+                showToast(
+                    "\"${path.fileName}\" non è stato spostato nel cestino ed è rimasto al suo posto.",
+                    Toast.LENGTH_LONG
+                )
+            }
+            throwIfInterrupted()
+        }
+    }
 }
 
 class DeleteFileJob(private val paths: List<Path>) : FileJob() {
@@ -2272,12 +2293,29 @@ private fun FileJob.write(file: Path, content: ByteArray): Boolean {
         retry = false
         val transferInfo = TransferInfo(scanInfo, file)
         try {
-            file.newOutputStream().use { outputStream ->
-                ByteArrayInputStream(content).copyTo(outputStream, PROGRESS_INTERVAL_MILLIS) {
-                    transferInfo.addToTransferredSize(it)
+            // Ortix File: never truncate the existing local file before the new content is safe.
+            val isLocal = file.isLinuxPath && file.exists() && !Files.isSymbolicLink(file)
+            val writtenFile = if (isLocal) {
+                file.resolveSibling(CopiaSicura.temporaryName())
+            } else {
+                file
+            }
+            try {
+                writtenFile.newOutputStream().use { outputStream ->
+                    ByteArrayInputStream(content).copyTo(outputStream, PROGRESS_INTERVAL_MILLIS) {
+                        transferInfo.addToTransferredSize(it)
+                        postWriteNotification(transferInfo)
+                    }
                     postWriteNotification(transferInfo)
                 }
-                postWriteNotification(transferInfo)
+                if (isLocal) {
+                    writtenFile.moveTo(file, StandardCopyOption.REPLACE_EXISTING)
+                }
+            } catch (e: IOException) {
+                if (isLocal) {
+                    writtenFile.deleteIfExists()
+                }
+                throw e
             }
         } catch (e: InterruptedIOException) {
             throw e

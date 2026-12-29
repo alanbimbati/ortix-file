@@ -7,7 +7,7 @@
 
 <resources>
 
-    <string name="app_name">Material Files</string>
+    <string name="app_name">Ortix</string>
 
     <string name="close">Chiudi</string>
     <string name="copy">Copia</string>
@@ -26,7 +26,7 @@
     <string name="maybe_later">Forse dopo</string>
     <string name="merge">Unisci</string>
     <string name="none">Nessuno</string>
-    <string name="open_navigation_drawer">Apri il navigation drawer</string>
+    <string name="open_navigation_drawer">Apri il menu</string>
     <string name="paste">Incolla</string>
     <string name="refresh">Aggiorna</string>
     <string name="reload">Ricarica</string>
@@ -695,13 +695,13 @@
     <string name="settings_show_pdf_thumbnail_pre_28_summary">Può rendere l\'app instabile su versioni vecchie di Android</string>
     <string name="settings_read_remote_files_for_thumbnail_title">Leggi file remoti per miniatura</string>
 
-    <string name="about_title">Al riguardo</string>
+    <string name="about_title">Informazioni</string>
     <string name="about_version_title">Versione</string>
-    <string name="about_github_title">Vedi su GitHub</string>
+    <string name="about_github_title">Codice di Material Files</string>
     <string name="about_licenses_title">Licenze</string>
     <string name="about_privacy_policy_title">Informativa sulla privacy</string>
-    <string name="about_author_title">Autore</string>
+    <string name="about_author_title">Modificata da Material Files 1.7.5 (GPL 3.0)</string>
     <string name="about_author_name_title">Hai Zhang</string>
-    <string name="about_author_github_title">Segui su GitHub</string>
-    <string name="about_author_twitter_title">Segui su Twitter</string>
+    <string name="about_author_github_title">Hai Zhang su GitHub</string>
+    <string name="about_author_twitter_title">Hai Zhang su Twitter</string>
 </resources>

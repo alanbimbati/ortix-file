@@ -1,0 +1,8 @@
+[
+  {"nome": "Material Files (base del fork)", "versione": "1.7.5", "github": "zhanghai/MaterialFiles", "licenza": "GPL-3.0-or-later"},
+  {"nome": "Syncthing (motore, libsyncthingnative.so)", "versione": "2.2.0", "github": "syncthing/syncthing", "licenza": "MPL-2.0"},
+  {"nome": "Go (compila il motore e ne include la libreria standard)", "versione": "1.27.5", "github": "golang/go", "licenza": "BSD-3-Clause"},
+  {"nome": "OpenCV ridotta (libopencv_java4.so e classi Java)", "versione": "4.12.0", "github": "opencv/opencv", "licenza": "Apache-2.0"},
+  {"nome": "FairScan (codice in org.fairscan)", "versione": "2.5.0", "github": "pynicolas/FairScan", "licenza": "GPL-3.0-or-later"},
+  {"nome": "Modello fairscan-segmentation-model", "versione": "1.2.0", "github": "pynicolas/fairscan-segmentation-model", "licenza": "GPL-3.0"}
+]

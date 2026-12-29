@@ -122,6 +122,13 @@
             android:maxLines="2"
             android:textAppearance="?textAppearanceListItemSecondary" />
 
+        <it.ortix.file.ui.SyncBadgeView
+            android:id="@+id/syncBadge"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="0dp"
+            android:background="?selectableItemBackgroundBorderless" />
+
         <!--
           ~ Cannot use android:duplicateParentState="true" because a button needs to have its own
           ~ pressed state, etc. Necessary states will be duplicated manually in the adapter

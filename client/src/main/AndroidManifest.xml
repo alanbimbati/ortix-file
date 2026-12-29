@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Da Android 11 un'app vede solo quelle che dichiara. Nessun permesso. -->
+    <queries>
+        <package android:name="it.ortix.file" />
+    </queries>
+</manifest>

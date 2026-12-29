@@ -5,6 +5,10 @@
 
 package me.zhanghai.android.files.about
 
+import me.zhanghai.android.files.R
+import it.ortix.file.ui.LicenzeActivity
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -37,13 +41,17 @@ class AboutFragment : Fragment() {
         activity.setSupportActionBar(binding.toolbar)
         activity.supportActionBar!!.setDisplayHomeAsUpEnabled(true)
         binding.gitHubLayout.setOnClickListener { startActivitySafe(GITHUB_URI.createViewIntent()) }
-        binding.licensesLayout.setOnClickListener { LicensesDialogFragment.show(this) }
-//#ifdef NONFREE
-        binding.privacyPolicyLayout.isVisible = true
-        binding.privacyPolicyLayout.setOnClickListener {
-            startActivitySafe(PRIVACY_POLICY_URI.createViewIntent())
+        binding.fairScanLayout.setOnClickListener {
+            startActivitySafe(FAIRSCAN_URI.createViewIntent())
         }
-//#endif
+        binding.reteLayout.setOnClickListener {
+            MaterialAlertDialogBuilder(activity).setTitle(R.string.ortix_rete)
+                .setMessage(R.string.ortix_rete_testo).setPositiveButton(android.R.string.ok, null).show()
+        }
+        binding.syncthingLayout.setOnClickListener {
+            startActivity(Intent(activity, LicenzeActivity::class.java))
+        }
+        binding.licensesLayout.setOnClickListener { LicensesDialogFragment.show(this) }
         binding.authorNameLayout.setOnClickListener {
             startActivitySafe(AUTHOR_RESUME_URI.createViewIntent())
         }
@@ -57,8 +65,7 @@ class AboutFragment : Fragment() {
 
     companion object {
         private val GITHUB_URI = Uri.parse("https://github.com/zhanghai/MaterialFiles")
-        private val PRIVACY_POLICY_URI =
-            Uri.parse("https://github.com/zhanghai/MaterialFiles/blob/master/PRIVACY.md")
+        private val FAIRSCAN_URI = Uri.parse("https://github.com/pynicolas/FairScan")
         private val AUTHOR_RESUME_URI = Uri.parse("https://resume.zhanghai.me/")
         private val AUTHOR_GITHUB_URI = Uri.parse("https://github.com/zhanghai")
         private val AUTHOR_TWITTER_URI = Uri.parse("https://twitter.com/zhanghai95")

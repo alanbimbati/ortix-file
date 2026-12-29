@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ortix_testo">#E6FFFFFF</color>
+    <color name="ortix_primary">@color/ortix_primary_dark</color>
+    <color name="ortix_on_primary">@color/ortix_on_primary_dark</color>
+    <color name="ortix_primary_container">@color/ortix_primary_container_dark</color>
+    <color name="ortix_on_primary_container">@color/ortix_on_primary_container_dark</color>
+    <color name="ortix_secondary">@color/ortix_secondary_dark</color>
+    <color name="ortix_on_secondary">@color/ortix_on_secondary_dark</color>
+    <color name="ortix_secondary_container">@color/ortix_secondary_container_dark</color>
+    <color name="ortix_on_secondary_container">@color/ortix_on_secondary_container_dark</color>
+    <color name="ortix_background">@color/ortix_background_dark</color>
+    <color name="ortix_on_background">@color/ortix_on_background_dark</color>
+    <color name="ortix_surface">@color/ortix_surface_dark</color>
+    <color name="ortix_on_surface">@color/ortix_on_surface_dark</color>
+    <color name="ortix_surface_variant">@color/ortix_surface_variant_dark</color>
+    <color name="ortix_on_surface_variant">@color/ortix_on_surface_variant_dark</color>
+    <color name="ortix_outline">@color/ortix_outline_dark</color>
+    <color name="ortix_error">@color/ortix_error_dark</color>
+    <color name="ortix_on_error">@color/ortix_on_error_dark</color>
+    <color name="ortix_outline_variant">@color/ortix_outline_variant_dark</color>
+    <color name="ortix_error_container">@color/ortix_error_container_dark</color>
+    <color name="ortix_on_error_container">@color/ortix_on_error_container_dark</color>
+    <color name="ortix_surface_dim">@color/ortix_surface_dim_dark</color>
+    <color name="ortix_surface_bright">@color/ortix_surface_bright_dark</color>
+    <color name="ortix_surface_container_lowest">@color/ortix_surface_container_lowest_dark</color>
+    <color name="ortix_surface_container_low">@color/ortix_surface_container_low_dark</color>
+    <color name="ortix_surface_container">@color/ortix_surface_container_dark</color>
+    <color name="ortix_surface_container_high">@color/ortix_surface_container_high_dark</color>
+    <color name="ortix_surface_container_highest">@color/ortix_surface_container_highest_dark</color>
+    <color name="ortix_inverse_surface">@color/ortix_inverse_surface_dark</color>
+    <color name="ortix_inverse_on_surface">@color/ortix_inverse_on_surface_dark</color>
+    <color name="ortix_inverse_primary">@color/ortix_inverse_primary_dark</color>
+</resources>

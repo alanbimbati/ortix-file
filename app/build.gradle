@@ -5,23 +5,10 @@
 
 apply plugin: 'com.android.application'
 apply plugin: 'kotlin-parcelize'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 
 apply from: '../signing.gradle'
 
-//#ifdef NONFREE
-buildscript {
-    repositories {
-        google()
-        mavenCentral()
-    }
-    dependencies {
-        classpath 'com.google.gms:google-services:4.5.0'
-        classpath 'com.google.firebase:firebase-crashlytics-gradle:3.0.8'
-    }
-}
-apply plugin: 'com.google.gms.google-services'
-apply plugin: 'com.google.firebase.crashlytics'
-//#endif
 
 android {
     namespace 'me.zhanghai.android.files'
@@ -30,17 +17,24 @@ android {
     compileSdkMinor = 2
     ndkVersion '30.0.16248370'
     defaultConfig {
-        applicationId 'me.zhanghai.android.files'
-        minSdk 23
+        applicationId 'it.ortix.file'
+        minSdk 24
         // Not supporting the ACCESS_LOCAL_NETWORK runtime permission yet.
         //noinspection OldTargetApi
         targetSdk 36
-        versionCode 40
-        versionName '1.7.5'
+        versionCode 13
+        versionName '0.8.1'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         resValue 'string', 'app_version', versionName + ' (' + versionCode + ')'
         buildConfigField 'String', 'FILE_PROVIDIER_AUTHORITY', 'APPLICATION_ID + ".file_provider"'
         resValue 'string', 'app_provider_authority', applicationId + '.app_provider'
         resValue 'string', 'file_provider_authority', applicationId + '.file_provider'
+        // Impronta dell'app di prova del centro: solo con -PortixProve=<sha256>, mai nella consegna.
+        buildConfigField 'String', 'IMPRONTA_PROVA', "\"${findProperty('ortixProve') ?: ''}\""
+        ndk {
+            // Il motore c'è solo per arm64; x86_64 serve all'emulatore: -PortixAbi=x86_64
+            abiFilters findProperty('ortixAbi') ?: 'arm64-v8a'
+        }
         externalNativeBuild {
             cmake {
                 arguments '-DANDROID_STL=none'
@@ -50,11 +44,13 @@ android {
     buildFeatures {
         aidl true
         buildConfig true
+        compose true
         resValues true
         viewBinding true
     }
     androidResources {
         generateLocaleConfig true
+        localeFilters += ['it']
     }
     compileOptions {
         coreLibraryDesugaringEnabled true
@@ -77,16 +73,13 @@ android {
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
-//#ifdef NONFREE
-            firebaseCrashlytics {
-                nativeSymbolUploadEnabled true
-            }
-//#endif
         }
     }
     packagingOptions {
         jniLibs {
             useLegacyPackaging true
+            // Lo scanner non c'è sui telefoni x86 a 32 bit.
+            excludes += ['lib/x86/libtensorflowlite_jni.so', 'lib/x86/liblitert_jni.so']
         }
         resources {
             excludes += [
@@ -102,6 +95,17 @@ android {
         }
     }
 }
+
+// Senza motore l'app si compilerebbe lo stesso, ma non sincronizzerebbe: meglio fermarsi qui.
+// Un compito a parte, senza uscite: così gira sempre, anche quando l'unione delle librerie è già aggiornata.
+def controllaMotore = tasks.register('controllaMotore') {
+    def abi = findProperty('ortixAbi') ?: 'arm64-v8a'
+    def motore = file("src/main/jniLibs/$abi/libsyncthingnative.so")
+    doLast {
+        if (!motore.isFile()) throw new GradleException("Manca il motore Syncthing per $abi: $motore. Compilalo con utils/motore-syncthing.sh")
+    }
+}
+tasks.matching { it.name ==~ /merge.*JniLibFolders/ }.configureEach { dependsOn controllaMotore }
 
 repositories {
     maven {
@@ -219,9 +223,31 @@ dependencies {
     // Also a dependency of jCIFS-NG.
     implementation 'org.slf4j:slf4j-android:1.7.36'
 
-//#ifdef NONFREE
-    implementation platform('com.google.firebase:firebase-bom:34.19.0')
-    implementation 'com.google.firebase:firebase-analytics'
-    implementation 'com.google.firebase:firebase-crashlytics-ndk'
-//#endif
+}
+
+// Ortix File
+dependencies {
+    implementation project(':client')
+    implementation platform('androidx.compose:compose-bom:2026.12.00')
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.activity:activity-compose:1.13.0'
+
+    // Scanner di documenti
+    def camerax_version = '1.6.2'
+    implementation "androidx.camera:camera-core:$camerax_version"
+    implementation "androidx.camera:camera-camera2:$camerax_version"
+    implementation "androidx.camera:camera-lifecycle:$camerax_version"
+    implementation ("androidx.camera:camera-view:$camerax_version")
+    implementation "androidx.lifecycle:lifecycle-runtime-compose:2.11.0"
+    implementation 'com.google.ai.edge.litert:litert:1.4.1'
+
+    // Codice QR dei dispositivi
+    implementation 'com.google.zxing:core:3.5.4'
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.assertj:assertj-core:3.27.7'
+    testImplementation 'org.json:json:20250517'
+    androidTestImplementation 'androidx.test:runner:1.7.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
 }

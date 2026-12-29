@@ -11,6 +11,7 @@ import android.content.Context
 import android.os.Bundle
 import androidx.annotation.StyleRes
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.color.DynamicColors
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.compat.recreateCompat
 import me.zhanghai.android.files.compat.setThemeCompat
@@ -22,6 +23,7 @@ import me.zhanghai.android.files.util.valueCompat
 
 object CustomThemeHelper {
     private val activityBaseThemes = mutableMapOf<Activity, Int>()
+    private val dynamicActivities = mutableSetOf<Activity>()
 
     fun initialize(application: Application) {
         application.registerActivityLifecycleCallbacks(object : SimpleActivityLifecycleCallbacks {
@@ -33,6 +35,7 @@ object CustomThemeHelper {
 
             override fun onActivityDestroyed(activity: Activity) {
                 activityBaseThemes.remove(activity)
+                dynamicActivities.remove(activity)
             }
         })
     }
@@ -42,13 +45,21 @@ object CustomThemeHelper {
         activityBaseThemes[activity] = baseThemeRes
         val customThemeRes = getCustomThemeRes(baseThemeRes, activity)
         activity.setThemeCompat(customThemeRes)
+        if (usesDynamicColors) {
+            dynamicActivities += activity
+            DynamicColors.applyToActivityIfAvailable(activity)
+        }
     }
+
+    private val usesDynamicColors: Boolean
+        get() = Settings.MATERIAL_DESIGN_3.valueCompat && Settings.COLORI_TELEFONO.valueCompat
 
     fun sync() {
         for ((activity, baseThemeRes) in activityBaseThemes) {
             val currentThemeRes = activity.themeResIdCompat
             val customThemeRes = getCustomThemeRes(baseThemeRes, activity)
-            if (currentThemeRes != customThemeRes) {
+            if (currentThemeRes != customThemeRes ||
+                (activity in dynamicActivities) != usesDynamicColors) {
                 // Ignore ".Black" theme changes when not in night mode.
                 if (!NightModeHelper.isInNightMode(activity as AppCompatActivity)
                     && isBlackThemeChange(currentThemeRes, customThemeRes, activity)) {

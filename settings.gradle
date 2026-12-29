@@ -1,1 +1,4 @@
 include ':app'
+include ':client'
+// App di prova del modulo client: non fa parte della consegna.
+include ':prova'

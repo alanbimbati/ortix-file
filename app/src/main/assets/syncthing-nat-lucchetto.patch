@@ -1,0 +1,119 @@
+--- a/lib/nat/lucchetto_test.go
++++ b/lib/nat/lucchetto_test.go
+@@ -0,0 +1,69 @@
++// Copyright (C) 2026 Ortix.
++//
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package nat
++
++import (
++	"context"
++	"net"
++	"testing"
++	"time"
++
++	"github.com/syncthing/syncthing/lib/config"
++	"github.com/syncthing/syncthing/lib/events"
++	"github.com/syncthing/syncthing/lib/protocol"
++)
++
++// Un router che non risponde più: la richiesta resta appesa finché non la si annulla.
++type routerAppeso struct{ chiamato chan struct{} }
++
++func (routerAppeso) ID() string                         { return "appeso" }
++func (routerAppeso) GetLocalIPv4Address() net.IP        { return nil }
++func (routerAppeso) SupportsIPVersion(v IPVersion) bool { return v != IPv6Only }
++func (r routerAppeso) AddPortMapping(ctx context.Context, _ Protocol, _, _ int, _ string, _ time.Duration) (int, error) {
++	select {
++	case r.chiamato <- struct{}{}:
++	default:
++	}
++	<-ctx.Done()
++	return 0, ctx.Err()
++}
++func (routerAppeso) AddPinhole(context.Context, Protocol, Address, time.Duration) ([]net.IP, error) {
++	return nil, nil
++}
++func (routerAppeso) GetExternalIPv4Address(context.Context) (net.IP, error) { return nil, nil }
++
++func TestRouterAppesoNonBloccaLaLettura(t *testing.T) {
++	w := config.Wrap("", config.Configuration{}, protocol.LocalDeviceID, events.NoopLogger)
++	s := NewService(protocol.EmptyDeviceID, w)
++	m := s.NewMapping(TCP, IPv4Only, net.IPv4zero, 22000)
++	ctx, cancel := context.WithCancel(context.Background())
++	defer cancel()
++	r := routerAppeso{make(chan struct{}, 1)}
++	finito := make(chan struct{})
++	go func() { s.updateMapping(ctx, m, map[string]Device{"appeso": r}, false); close(finito) }()
++	<-r.chiamato
++
++	letto := make(chan struct{})
++	go func() { m.ExternalAddresses(); close(letto) }()
++	select {
++	case <-letto:
++	case <-time.After(2 * time.Second):
++		t.Fatal("ExternalAddresses aspetta il router")
++	}
++	tolto := make(chan struct{})
++	go func() { s.RemoveMapping(m); close(tolto) }()
++	select {
++	case <-tolto:
++	case <-time.After(2 * time.Second):
++		t.Fatal("RemoveMapping aspetta il router")
++	}
++	cancel()
++	<-finito
++	if len(m.ExternalAddresses()) != 0 {
++		t.Fatal("una mappatura tolta non deve riavere indirizzi")
++	}
++}
+--- a/lib/nat/service.go
++++ b/lib/nat/service.go
+@@ -11,6 +11,7 @@
+ 	"fmt"
+ 	"hash/fnv"
+ 	"log/slog"
++	"maps"
+ 	"math/rand"
+ 	"net"
+ 	"slices"
+@@ -204,14 +205,32 @@
+ func (s *Service) updateMapping(ctx context.Context, mapping *Mapping, nats map[string]Device, renew bool) {
+ 	renewalTime := time.Duration(s.cfg.Options().NATRenewalM) * time.Minute
+ 
++	// Talking to the gateway may take minutes or never return, and readers of
++	// the mapping (status API, discovery, config commits) must not wait for
++	// it. Work on a private copy and lock only to read and to write back.
++	// Changed by Ortix.
+ 	mapping.mut.Lock()
+-
+ 	mapping.expires = time.Now().Add(renewalTime)
+-	change := s.verifyExistingLocked(ctx, mapping, nats, renew)
+-	add := s.acquireNewLocked(ctx, mapping, nats)
+-
++	work := &Mapping{
++		protocol:     mapping.protocol,
++		ipVersion:    mapping.ipVersion,
++		address:      mapping.address,
++		extAddresses: maps.Clone(mapping.extAddresses),
++	}
+ 	mapping.mut.Unlock()
+ 
++	change := s.verifyExistingLocked(ctx, work, nats, renew)
++	add := s.acquireNewLocked(ctx, work, nats)
++
++	s.mut.RLock()
++	// A mapping removed meanwhile has been cleared and must stay so.
++	if slices.Contains(s.mappings, mapping) {
++		mapping.mut.Lock()
++		mapping.extAddresses = work.extAddresses
++		mapping.mut.Unlock()
++	}
++	s.mut.RUnlock()
++
+ 	if change || add {
+ 		mapping.notify()
+ 	}

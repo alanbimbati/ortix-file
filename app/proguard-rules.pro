@@ -55,3 +55,8 @@
 
 # SMBJ-RPC
 -dontwarn java.rmi.UnmarshalException
+
+# Scanner: classi e campi raggiunti dal codice nativo
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**
+-keep class !org.opencv.core.Core,org.opencv.core.** { *; }

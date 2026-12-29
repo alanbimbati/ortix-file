@@ -110,6 +110,12 @@ object Settings {
             R.string.pref_key_material_design_3, R.bool.pref_default_value_material_design_3
         )
 
+    /** Colori presi dallo sfondo del telefono (Material You) al posto di quelli Ortix. */
+    val COLORI_TELEFONO: SettingLiveData<Boolean> =
+        BooleanSettingLiveData(
+            R.string.pref_key_colori_telefono, R.bool.pref_default_value_colori_telefono
+        )
+
     val NIGHT_MODE: SettingLiveData<NightMode> =
         EnumSettingLiveData(
             R.string.pref_key_night_mode, R.string.pref_default_value_night_mode,

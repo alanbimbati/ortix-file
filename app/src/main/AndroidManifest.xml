@@ -13,6 +13,18 @@
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
+    <!-- Lo scanner funziona anche senza fotocamera, importando foto. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission
+        android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+        tools:ignore="BatteryLife" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission
@@ -45,10 +57,9 @@
       ~ TODO: Remove this attribute once Samsung respects the default value for it.
       -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:banner="@drawable/banner"
         android:enableOnBackInvokedCallback="true"
-        android:fullBackupContent="true"
         android:icon="@mipmap/launcher_icon"
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/netework_security_config"
@@ -62,15 +73,123 @@
         tools:ignore="GoogleAppIndexingWarning,UnusedAttribute">
 
         <activity
+            android:name="it.ortix.file.ui.HomeActivity"
+            android:exported="true"
+            android:theme="@style/Theme.MaterialFiles">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity>
+
+        <activity
+            android:name="it.ortix.file.scanner.ScannerActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.CategoriaActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.DettaglioActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.CollegaActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.CestinoActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.ConflittiActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.SoloQuiActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.CentroActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.SincronizzaActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.ImportaActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.QrActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.AppOrtixActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.CondivisioneActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.RichiestaActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.DispositivoActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.VersioniActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.CatalogoActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.LicenzeActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.WebActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
+            android:name="it.ortix.file.ui.SpazioActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
             android:name="me.zhanghai.android.files.filelist.FileListActivity"
             android:exported="true"
             android:visibleToInstantApps="true"
             tools:ignore="UnusedAttribute">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
             <intent-filter tools:ignore="AppLinkUrlError">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -136,9 +255,6 @@
                 <action android:name="me.zhanghai.android.files.intent.action.VIEW_DOWNLOADS" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <meta-data
-                android:name="android.app.shortcuts"
-                android:resource="@xml/shortcuts" />
         </activity>
 
         <!--
@@ -410,12 +526,87 @@
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
+        <service
+            android:name="it.ortix.file.motore.MotoreService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps folders chosen by the user identical on the user's own devices with the bundled Syncthing engine, continuously and until the user turns it off, which exceeds the time limit of dataSync." />
+        </service>
+
+        <service
+            android:name="it.ortix.file.motore.GuardiaJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name="it.ortix.file.motore.AvvioReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Aperto a tutti perché ogni app Ortix ha una firma diversa: chi chiama è controllato
+             dal codice, per pacchetto e certificato. -->
+        <provider
+            android:name="it.ortix.file.centro.CentroProvider"
+            android:authorities="it.ortix.file.centro"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+        <provider
+            android:name="it.ortix.file.centro.CartelleProvider"
+            android:authorities="it.ortix.file.cartelle"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+
+        <receiver
+            android:name="it.ortix.file.widget.WidgetStato"
+            android:exported="false"
+            android:label="@string/ortix_widget_stato">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ortix_widget_stato" />
+        </receiver>
+
+        <receiver
+            android:name="it.ortix.file.widget.WidgetPreferiti"
+            android:exported="false"
+            android:label="@string/ortix_widget_preferiti">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ortix_widget_preferiti" />
+        </receiver>
+
+        <receiver
+            android:name="it.ortix.file.widget.WidgetScansione"
+            android:exported="false"
+            android:label="@string/ortix_widget_scansione">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ortix_widget_scansione" />
+        </receiver>
+
         <receiver android:name="me.zhanghai.android.files.filejob.FileJobReceiver" />
 
         <receiver android:name="me.zhanghai.android.files.ftpserver.FtpServerReceiver" />
 
-        <meta-data
-            android:name="firebase_crashlytics_collection_enabled"
-            android:value="false" />
     </application>
 </manifest>

@@ -20,6 +20,7 @@ import androidx.fragment.app.Fragment
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.viewpager2.widget.ViewPager2
 import dev.chrisbanes.insetter.applySystemWindowInsetsToPadding
+import it.ortix.file.cestino.Cestino
 import java8.nio.file.Path
 import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.WriteWith
@@ -160,9 +161,9 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener {
         ConfirmDeleteDialogFragment.show(currentPath, this)
     }
 
-    override fun delete(path: Path) {
+    override fun delete(path: Path, permanently: Boolean) {
         try {
-            path.delete()
+            if (permanently) path.delete() else Cestino.moveToTrash(path.toFile())
         } catch (e: IOException) {
             e.printStackTrace()
             showToast(e.toString())

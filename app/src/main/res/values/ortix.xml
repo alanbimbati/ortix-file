@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ortix_home">Pagina iniziale</string>
+    <string name="ortix_syncthing">Syncthing</string>
+    <string name="ortix_trash">Cestino</string>
+    <string name="ortix_colori_telefono">Colori del telefono</string>
+    <string name="ortix_colori_telefono_nota">Presi dallo sfondo, al posto del verde Ortix (da Android 12)</string>
+    <string name="ortix_widget_stato">Sincronizzazione</string>
+    <string name="ortix_widget_stato_nota">Se le cartelle sono uguali sugli altri dispositivi</string>
+    <string name="ortix_widget_preferiti">Cartelle preferite</string>
+    <string name="ortix_widget_preferiti_nota">Le cartelle che hai aggiunto ai preferiti</string>
+    <string name="ortix_widget_preferiti_vuoto">Aggiungi una cartella ai preferiti dal suo menu.</string>
+    <string name="ortix_widget_scansione">Scansione rapida</string>
+    <string name="ortix_widget_scansione_nota">Fotografa un documento e aprilo subito</string>
+    <string name="ortix_widget_scansiona">Scansiona</string>
+    <string name="ortix_rete">A che cosa serve la rete</string>
+    <string name="ortix_rete_testo">Da sola l\'app non manda niente a nessuno. Usa la rete solo per quello che attivi tu:\n\n• Sincronizzazione: i file delle cartelle scelte vanno solo ai dispositivi scelti, cifrati lungo la strada. Per trovarsi fuori casa, il motore Syncthing annuncia il codice del telefono e il suo indirizzo ai server pubblici di Syncthing. Se due dispositivi non riescono a parlarsi direttamente, i dati passano cifrati da un ripetitore, che non può leggerli. Con «Solo rete di casa», in Sincronizzazione → Avanzate, niente di questo succede.\n\n• Memorie di rete e server FTP: solo se li aggiungi o li accendi tu.\n\nNiente account, pubblicità, statistiche o servizi Google.</string>
+    <string name="ortix_impostazioni_sincronizzazione">Sincronizzazione</string>
+    <string name="ortix_impostazioni_cartelle">Cartelle</string>
+    <string name="ortix_impostazioni_cartelle_nota">Che cosa sincronizzare e con chi</string>
+    <string name="ortix_impostazioni_dispositivi">Dispositivi</string>
+    <string name="ortix_impostazioni_dispositivi_nota">Quelli collegati, e aggiungerne uno</string>
+    <string name="ortix_impostazioni_condizioni">Quando sincronizzare</string>
+    <string name="ortix_impostazioni_aspetto">Aspetto</string>
+    <string name="ortix_impostazioni_file">File</string>
+    <string name="ortix_impostazioni_avanzate">Avanzate</string>
+    <string name="ortix_impostazioni_avanzate_nota">Syncthing, lingua, tema, accesso root, archivi, miniature</string>
+    <string name="ortix_impostazioni_tecniche">Opzioni tecniche di Syncthing</string>
+    <string name="ortix_impostazioni_tecniche_nota">Rete di casa, registro, importazione e collegamento</string>
+    <string name="ortix_impostazioni_wifi">Solo con il Wi-Fi</string>
+    <string name="ortix_impostazioni_carica">solo in carica</string>
+    <string name="ortix_impostazioni_risparmio">ferma nel risparmio energetico</string>
+    <string name="ortix_impostazioni_sempre">Con qualsiasi connessione</string>
+    <string name="ortix_impostazioni_esterna">Lo decide l\'app Syncthing esterna</string>
+    <string name="ortix_syncthing_licenza">Motore Syncthing: licenze e sorgente</string>
+</resources>

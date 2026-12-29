@@ -135,6 +135,11 @@ class FileJobService : Service() {
             startJob(DeleteFileJob(paths), context)
         }
 
+        /** Ortix File: moves to the trash instead of deleting. */
+        fun trash(paths: List<Path>, context: Context) {
+            startJob(TrashFileJob(paths), context)
+        }
+
         fun move(sources: List<Path>, targetDirectory: Path, context: Context) {
             startJob(MoveFileJob(sources, targetDirectory), context)
         }

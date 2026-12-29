@@ -6,7 +6,9 @@
 package me.zhanghai.android.files.app
 
 import android.os.AsyncTask
+import android.app.LocaleManager
 import android.os.Build
+import android.os.LocaleList
 import android.webkit.WebView
 import jcifs.context.SingletonContext
 import me.zhanghai.android.files.BuildConfig
@@ -30,7 +32,6 @@ import me.zhanghai.android.files.provider.smb.client.Client as SmbClient
 import me.zhanghai.android.files.provider.webdav.client.Client as WebDavClient
 
 val appInitializers = listOf(
-    ::initializeCrashlytics,
     ::disableHiddenApiChecks,
     ::initializeWebViewDebugging,
     ::initializeCoil,
@@ -39,14 +40,10 @@ val appInitializers = listOf(
     ::initializeLiveDataObjects,
     ::initializeCustomTheme,
     ::initializeNightMode,
-    ::createNotificationChannels
+    ::createNotificationChannels,
+    ::initializeItalian,
+    ::initializeOrtix
 )
-
-private fun initializeCrashlytics() {
-//#ifdef NONFREE
-    me.zhanghai.android.files.nonfree.CrashlyticsInitializer.initialize()
-//#endif
-}
 
 private fun disableHiddenApiChecks() {
     HiddenApi.disableHiddenApiChecks()
@@ -100,4 +97,18 @@ private fun createNotificationChannels() {
             ).map { it.create(application) }
         )
     }
+}
+
+/** Ortix File è in italiano anche se il telefono usa un'altra lingua, finché non si sceglie altro. */
+private fun initializeItalian() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val localeManager = application.getSystemService(LocaleManager::class.java)
+        if (localeManager.applicationLocales.isEmpty) {
+            localeManager.applicationLocales = LocaleList.forLanguageTags("it")
+        }
+    }
+}
+
+private fun initializeOrtix() {
+    it.ortix.file.centro.Avvio.inizia(application)
 }

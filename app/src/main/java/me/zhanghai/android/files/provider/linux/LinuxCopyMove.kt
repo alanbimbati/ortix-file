@@ -5,7 +5,10 @@
 
 package me.zhanghai.android.files.provider.linux
 
+import android.system.ErrnoException
+import android.system.Os
 import android.system.OsConstants
+import it.ortix.file.CopiaSicura
 import java8.nio.file.FileAlreadyExistsException
 import java8.nio.file.FileSystemException
 import java8.nio.file.StandardCopyOption
@@ -53,8 +56,9 @@ internal object LinuxCopyMove {
             }
             // Symbolic links may not be supported so we cannot simply remove the target here.
         }
+        var writtenFile = target
         if (OsConstants.S_ISREG(sourceStat.st_mode)) {
-            if (targetStat != null) {
+            if (targetStat != null && OsConstants.S_ISDIR(targetStat.st_mode)) {
                 try {
                     Syscall.remove(target)
                 } catch (e: SyscallException) {
@@ -63,19 +67,19 @@ internal object LinuxCopyMove {
                     }
                 }
             }
+            // Ortix File: write to a temporary file and only then rename it over the target, so
+            // that an interrupted copy or a full disk never loses the existing target.
+            writtenFile = CopiaSicura.temporaryFor(target)
             val sourceFd = try {
                 Syscall.open(source, OsConstants.O_RDONLY, 0)
             } catch (e: SyscallException) {
                 throw e.toFileSystemException(source.toString())
             }
             try {
-                var targetFlags = (OsConstants.O_WRONLY or OsConstants.O_TRUNC
-                    or OsConstants.O_CREAT)
-                if (!copyOptions.replaceExisting) {
-                    targetFlags = targetFlags or OsConstants.O_EXCL
-                }
+                val targetFlags = (OsConstants.O_WRONLY or OsConstants.O_CREAT
+                    or OsConstants.O_EXCL)
                 val targetFd = try {
-                    Syscall.open(target, targetFlags, sourceStat.st_mode)
+                    Syscall.open(writtenFile, targetFlags, sourceStat.st_mode)
                 } catch (e: SyscallException) {
                     e.maybeThrowInvalidFileNameException(target.toString())
                     throw e.toFileSystemException(target.toString())
@@ -105,6 +109,14 @@ internal object LinuxCopyMove {
                             copiedSize = 0
                         }
                     }
+                    try {
+                        Os.fsync(targetFd)
+                    } catch (e: ErrnoException) {
+                        // Some file systems don't support fsync(), but a write error is fatal.
+                        if (e.errno != OsConstants.EINVAL && e.errno != OsConstants.ENOSYS) {
+                            throw SyscallException(e).toFileSystemException(target.toString())
+                        }
+                    }
                     progressListener?.invoke(copiedSize)
                     successful = true
                 } finally {
@@ -115,7 +127,7 @@ internal object LinuxCopyMove {
                     } finally {
                         if (!successful) {
                             try {
-                                Syscall.remove(target)
+                                Syscall.remove(writtenFile)
                             } catch (e: SyscallException) {
                                 e.printStackTrace()
                             }
@@ -184,14 +196,14 @@ internal object LinuxCopyMove {
         // setuid work properly.
         try {
             if (copyOptions.copyAttributes) {
-                Syscall.lchown(target, sourceStat.st_uid, sourceStat.st_gid)
+                Syscall.lchown(writtenFile, sourceStat.st_uid, sourceStat.st_gid)
             }
         } catch (e: SyscallException) {
             e.printStackTrace()
         }
         try {
             if (!OsConstants.S_ISLNK(sourceStat.st_mode)) {
-                Syscall.chmod(target, sourceStat.st_mode)
+                Syscall.chmod(writtenFile, sourceStat.st_mode)
             }
         } catch (e: SyscallException) {
             e.printStackTrace()
@@ -205,7 +217,7 @@ internal object LinuxCopyMove {
                     StructTimespec(0, Constants.UTIME_OMIT)
                 }, sourceStat.st_mtim
             )
-            Syscall.lutimens(target, times)
+            Syscall.lutimens(writtenFile, times)
         } catch (e: SyscallException) {
             e.printStackTrace()
         }
@@ -216,13 +228,45 @@ internal object LinuxCopyMove {
                 if (!(copyOptions.copyAttributes || xattrName.startsWith(XATTR_NAME_PREFIX_USER))) {
                     continue
                 }
-                val xattrValue = Syscall.lgetxattr(target, xattrName)
-                Syscall.lsetxattr(target, xattrName, xattrValue, 0)
+                val xattrValue = Syscall.lgetxattr(source, xattrName)
+                Syscall.lsetxattr(writtenFile, xattrName, xattrValue, 0)
             }
         } catch (e: SyscallException) {
             e.printStackTrace()
         }
+        if (writtenFile !== target) {
+            var renamed = false
+            try {
+                if (!copyOptions.replaceExisting && existsNoFollow(target)) {
+                    throw FileAlreadyExistsException(source.toString(), target.toString(), null)
+                }
+                Syscall.rename(writtenFile, target)
+                renamed = true
+            } catch (e: SyscallException) {
+                e.maybeThrowInvalidFileNameException(target.toString())
+                throw e.toFileSystemException(target.toString())
+            } finally {
+                if (!renamed) {
+                    try {
+                        Syscall.remove(writtenFile)
+                    } catch (e: SyscallException) {
+                        e.printStackTrace()
+                    }
+                }
+            }
+        }
     }
+
+    private fun existsNoFollow(path: ByteString): Boolean =
+        try {
+            Syscall.lstat(path)
+            true
+        } catch (e: SyscallException) {
+            if (e.errno != OsConstants.ENOENT) {
+                throw e.toFileSystemException(path.toString())
+            }
+            false
+        }
 
     @Throws(InterruptedIOException::class)
     private fun throwIfInterrupted() {
@@ -255,10 +299,13 @@ internal object LinuxCopyMove {
             if (!copyOptions.replaceExisting) {
                 throw FileAlreadyExistsException(source.toString(), target.toString(), null)
             }
-            try {
-                Syscall.remove(target)
-            } catch (e: SyscallException) {
-                throw e.toFileSystemException(target.toString())
+            // Ortix File: rename() replaces a file atomically, so only remove what it can't replace.
+            if (OsConstants.S_ISDIR(targetStat.st_mode) != OsConstants.S_ISDIR(sourceStat.st_mode)) {
+                try {
+                    Syscall.remove(target)
+                } catch (e: SyscallException) {
+                    throw e.toFileSystemException(target.toString())
+                }
             }
         }
         var renameSuccessful = false

@@ -49,7 +49,25 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.leinardi.android.speeddial.SpeedDialView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import it.ortix.file.scanner.Elaborazione
+import it.ortix.file.scanner.ScannerActivity
+import it.ortix.file.sync.RepositorySync
+import it.ortix.file.ui.DettaglioActivity
+import it.ortix.file.ui.DialogoElimina
+import it.ortix.file.ui.StrisciaSyncthing
+import it.ortix.file.ui.modified
+import it.ortix.file.ui.size
+import it.ortix.file.ui.toFile
 import java8.nio.file.Path
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import java8.nio.file.Paths
 import kotlin.math.roundToInt
 import kotlinx.parcelize.Parcelize
@@ -181,6 +199,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private lateinit var adapter: FileListAdapter
 
+    private var isOnlyHereFilter = false
+    private var onlyHerePaths = emptySet<Path>()
+    private var onlyHereJob: Job? = null
+
     private val debouncedSearchRunnable = DebouncedRunnable(Handler(Looper.getMainLooper()), 1000) {
         if (!isResumed || !viewModel.isSearchViewExpanded) {
             return@DebouncedRunnable
@@ -253,6 +275,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             when (it.id) {
                 R.id.action_create_file -> showCreateFileDialog()
                 R.id.action_create_directory -> showCreateDirectoryDialog()
+                R.id.action_scan_document -> scanDocument()
             }
             // Returning false causes the speed dial to close without animation.
             //return false
@@ -261,6 +284,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
 
         val viewLifecycleOwner = viewLifecycleOwner
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                RepositorySync.get(requireContext()).watch()
+            }
+        }
         addOnBackPressedCallback(
             object : OnBackPressedCallback(false) {
                 override fun handleOnBackPressed() {
@@ -441,6 +469,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         updateViewSortMenuItems()
         updateSelectAllMenuItem()
         updateShowHiddenFilesMenuItem()
+        menu.findItem(R.id.action_only_here).apply {
+            isVisible = RepositorySync.get(requireContext()).isConfigured
+            isChecked = isOnlyHereFilter
+        }
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
@@ -516,6 +548,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 selectAllFiles()
                 true
             }
+            R.id.action_only_here -> {
+                item.isChecked = !item.isChecked
+                setOnlyHereFilter(item.isChecked)
+                true
+            }
             R.id.action_show_hidden_files -> {
                 setShowHiddenFiles(!menuBinding.showHiddenFilesItem.isChecked)
                 true
@@ -578,8 +615,23 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun onCurrentPathChanged(path: Path) {
+        binding.root.findViewById<StrisciaSyncthing>(R.id.syncStrip).bind(path)
+        binding.speedDialView.clearActionItems()
+        binding.speedDialView.inflate(R.menu.file_list_speed_dial)
+        if (!path.isLinuxPath || !Elaborazione.disponibile) {
+            binding.speedDialView.removeActionItemById(R.id.action_scan_document)
+        }
         updateOverlayToolbar()
         updateBottomToolbar()
+    }
+
+    private fun scanDocument() {
+        val folder = viewModel.currentPath.toFile()
+        if (folder.canWrite()) {
+            startActivity(ScannerActivity.intent(requireContext(), folder))
+        } else {
+            showToast(R.string.scanner_cartella_non_scrivibile)
+        }
     }
 
     private fun onSearchViewExpandedChanged(expanded: Boolean) {
@@ -611,6 +663,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         binding.emptyView.fadeToVisibilityUnsafe(stateful is Success && !hasFiles)
         if (files != null) {
             updateAdapterFileList()
+            refreshOnlyHere()
         } else {
             // This resets animation as well.
             adapter.clear()
@@ -648,6 +701,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun onViewTypeChanged(viewType: FileViewType) {
+        binding.root.findViewById<StrisciaSyncthing>(R.id.syncStrip).hasLegend =
+            viewType == FileViewType.GRID
         updateSpanCount()
         adapter.viewType = viewType
         updateViewSortMenuItems()
@@ -736,7 +791,50 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         if (!Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat) {
             files = files.filterNot { it.isHidden }
         }
+        if (isOnlyHereFilter) {
+            files = files.filter { it.attributes.isDirectory || it.path in onlyHerePaths }
+        }
         adapter.replaceListAndIsSearching(files, viewModel.searchState.isSearching)
+    }
+
+    /** Ortix File: keeps only files without a copy elsewhere; directories stay for navigation. */
+    private fun setOnlyHereFilter(enabled: Boolean) {
+        isOnlyHereFilter = enabled
+        onlyHerePaths = emptySet()
+        updateAdapterFileList()
+        refreshOnlyHere()
+    }
+
+    private fun refreshOnlyHere() {
+        onlyHereJob?.cancel()
+        if (!isOnlyHereFilter) {
+            return
+        }
+        val files = viewModel.fileListStateful.value.orEmpty()
+            .filter { !it.attributes.isDirectory && it.path.isLinuxPath }
+            .filter { Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat || !it.isHidden }
+        val repository = RepositorySync.get(requireContext())
+        onlyHereJob = viewLifecycleOwner.lifecycleScope.launch {
+            repository.version.collectLatest { coroutineScope {
+                binding.toolbar.subtitle = "Controllo di ${files.size} file…"
+                val found = files.map { file ->
+                    async {
+                        file.path.takeIf {
+                            repository.sync(file.toFile(), false, file.size, file.modified)
+                                .hasNoCopy
+                        }
+                    }
+                }.awaitAll().filterNotNull().toSet()
+                onlyHerePaths = found
+                updateAdapterFileList()
+                binding.toolbar.subtitle = repository.lastProblem?.testo
+                    ?: "Solo su questo telefono: ${found.size} file"
+            } }
+        }
+    }
+
+    override fun showSyncStatus(file: FileItem) {
+        startActivitySafe(DettaglioActivity.intent(requireContext(), file.toFile()))
     }
 
     private fun updateShowHiddenFilesMenuItem() {
@@ -987,8 +1085,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         ConfirmDeleteFilesDialogFragment.show(files, this)
     }
 
-    override fun deleteFiles(files: FileItemSet) {
-        FileJobService.delete(makePathListForJob(files), requireContext())
+    override fun deleteFiles(files: FileItemSet, permanently: Boolean) {
+        if (permanently) {
+            FileJobService.delete(makePathListForJob(files), requireContext())
+        } else {
+            FileJobService.trash(makePathListForJob(files), requireContext())
+        }
         viewModel.selectFiles(files, false)
     }
 
@@ -1171,9 +1273,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 makePathListForJob(pasteState.files), targetDirectory, requireContext()
             )
         } else {
-            FileJobService.move(
-                makePathListForJob(pasteState.files), targetDirectory, requireContext()
-            )
+            val sources = makePathListForJob(pasteState.files)
+            val context = requireContext()
+            DialogoElimina.confirmMove(context, viewLifecycleOwner, sources, targetDirectory) {
+                FileJobService.move(sources, targetDirectory, context)
+                viewModel.clearPasteState()
+            }
+            return
         }
         viewModel.clearPasteState()
     }
