@@ -1,5 +1,8 @@
 # Ortix
 
+> **Fork modificato e non ufficiale di [Material Files](https://github.com/zhanghai/MaterialFiles)** (1.7.5, GPL-3.0). Non è affiliato al suo autore.
+> *Modified, unofficial fork of Material Files. [English summary](#english).*
+
 Centro di Syncthing per Android, con gestore di file, in italiano: mostra se e con quali dispositivi ogni cartella e file è sincronizzato. Fino alla 0.4.0 si chiamava Ortix File; il pacchetto resta `it.ortix.file` e l'app si aggiorna sopra quella installata.
 
 - [Intento e criteri](docs/intento-e-criteri.md)
@@ -28,3 +31,9 @@ Ortix non è affiliata a Material Files, FairScan, Syncthing o Google.
     JAVA_HOME=<jdk 21> ./gradlew :app:assembleDebug     # -PortixAbi=x86_64 per l'emulatore
 
 Per la release serve `signing.properties` (vedi `signing.properties.example`), che non va nel repo.
+
+## English
+Ortix is a **modified, unofficial fork of [Material Files](https://github.com/zhanghai/MaterialFiles)** v1.7.5 by Hai Zhang, under the
+[GNU GPL 3.0](LICENSE). It adds Syncthing inside the app (a patched 2.2.0 engine, MPL-2.0), sync status for folders and files, and a document
+scanner based on [FairScan](https://github.com/pynicolas/FairScan) (GPL-3.0). It is not affiliated with Material Files, FairScan, Syncthing or Google.
+arm64 only.
