@@ -54,18 +54,50 @@ object AltriSyncthing {
         }
     }
 
-    /** Perché il motore interno non può partire, o null. */
-    suspend fun impedimento(context: Context, portaInterna: Int?): String? {
+    /**
+     * Perché non si può importare adesso, o null: mentre si prende l'identità di un'altra app,
+     * quella deve essere ferma.
+     */
+    suspend fun attivo(context: Context, portaInterna: Int?): String? {
         installate(context).firstOrNull { it.sveglia }?.let {
-            return "${it.nome} è ancora attiva su questo telefono. Due app non possono tenere " +
-                "uguali le stesse cartelle: fermala con «Arresto forzato»."
+            return "${it.nome} è ancora attiva su questo telefono. Per il passaggio va fermata: " +
+                "tocca «Arresto forzato» nella sua scheda."
         }
         if (risponde(portaInterna)) {
-            return "Su questo telefono risponde già un altro Syncthing. Spegnilo prima di accendere questo."
+            return "Su questo telefono risponde già un altro Syncthing. Spegnilo prima di passare."
         }
         return null
     }
 
+    /**
+     * Perché il motore interno non può partire, o null. Un'altra app installata non basta: lo ferma
+     * solo chi è sveglio con la stessa identità, cioè l'app da cui Ortix l'ha importata. Codice puro.
+     */
+    fun doppione(importato: Boolean, altre: List<Altra>, risponde: Boolean): String? {
+        if (!importato) return null
+        altre.firstOrNull { it.sveglia }?.let {
+            return "${it.nome} è di nuovo attiva con la stessa identità di Ortix: insieme " +
+                "rovinerebbero i file. Disinstallala: Ortix riparte da solo."
+        }
+        return if (risponde) {
+            "Su questo telefono risponde un altro Syncthing con la stessa identità di Ortix. " +
+                "Toglilo: Ortix riparte da solo."
+        } else {
+            null
+        }
+    }
+
+    suspend fun impedimento(context: Context, portaInterna: Int?, importato: Boolean): String? =
+        if (importato) doppione(true, installate(context), risponde(portaInterna)) else null
+
+    /** Da dire quando Ortix sincronizza e un'altra app Syncthing è ancora installata, o null. Codice puro. */
+    fun avviso(altre: List<Altra>): String? = altre.firstOrNull()?.let {
+        "Su questo telefono c'è anche ${it.nome}. Ortix sincronizza già da solo: due Syncthing sulle " +
+            "stesse cartelle creano copie in conflitto. Se le tue cartelle sono ancora lì, prima portale " +
+            "in Ortix; poi disinstallala."
+    }
+
+    /** La scheda di Android dell'app, da cui la si ferma o la si disinstalla. Non apre l'app. */
     fun paginaApp(packageName: String): Intent = Intent(
         Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")
     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

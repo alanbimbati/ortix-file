@@ -401,27 +401,16 @@ class SincronizzaActivity : Schermata() {
     }
 }
 
-/** C'è già un Syncthing: due strade, mai due motori sugli stessi file. */
+/** La sincronizzazione è spenta e c'è un'altra app Syncthing: le sue cartelle si portano in Ortix. */
 @Composable
 fun Schermata.AltroMotore(name: String) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Riquadro {
-        Text("Qui c'è già $name", style = MaterialTheme.typography.titleMedium)
+        Text("Qui c'è anche $name", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Due app non possono tenere uguali le stesse cartelle. Scegli chi lo fa: le altre app Ortix " +
-                "funzionano in tutti e due i casi."
-        )
-    }
-    Riquadro {
-        Text("Passa a Ortix", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Ortix include Syncthing. Porti qui cartelle e dispositivi con il file esportato, poi " +
-                "l'altra app si ferma. Gli altri dispositivi non si accorgono del cambio."
+            "Ortix include Syncthing e sincronizza da solo. Due Syncthing sulle stesse cartelle creano " +
+                "copie in conflitto: porta qui cartelle e dispositivi con il file esportato, poi " +
+                "disinstalla $name. Gli altri dispositivi non si accorgono del cambio."
         )
         Button(onClick = { vai<ImportaActivity>() }) { Text("Passa a Ortix") }
-    }
-    Riquadro {
-        Text("Tieni $name", style = MaterialTheme.typography.titleMedium)
-        Text("Copi la sua chiave una volta sola. Cartelle e dispositivi restano come sono.")
-        OutlinedButton(onClick = { vai<CollegaActivity>() }) { Text("Collega") }
     }
 }

@@ -26,6 +26,15 @@ class CentroTest {
 
     // Firme
 
+    @Test fun nonCollegataHaUnaSpiegazioneVera() {
+        // Le app mostrano già «Non collegata» come titolo: la frase non lo deve ripetere (0.9.1).
+        val text = Centro.spiegazione(SyncState.OUTSIDE, false, "Non collegata")
+        assertNotEquals("Non collegata", text)
+        assertTrue("condividila in Ortix" in text)
+        assertEquals("Contiene cartelle collegate", Centro.spiegazione(SyncState.OUTSIDE, true, "Contiene cartelle collegate"))
+        assertEquals("In sincronizzazione", Centro.spiegazione(SyncState.IN_PROGRESS, false, "In sincronizzazione"))
+    }
+
     @Test fun lelencoEValido() {
         assertEquals(apps.size, apps.map { it.pacchetto }.toSet().size)
         // Ogni app ha una chiave sua: due impronte uguali sarebbero un errore di copiatura.

@@ -141,17 +141,14 @@ class CentroActivity : Schermata() {
                             if (name != null) AltroMotore(name) else Inizio()
                         }
                     }
-                    Strada.INTERNA -> if (mostra(SezioneCentro.CONDIZIONI)) item { MotoreInterno(engine.fase) }
+                    Strada.INTERNA -> if (mostra(SezioneCentro.CONDIZIONI)) item { MotoreInterno(engine.fase, current = current) }
                     Strada.ESTERNA -> if (mostra(SezioneCentro.CONDIZIONI)) item {
                         Riquadro {
                             Text("La sincronizzazione la fa un'app esterna. Qui la vedi e la comandi con la sua chiave.")
                             if (section == SezioneCentro.CONDIZIONI) Text("Quando sincronizzare si sceglie in quell'app.")
                             Text("Ortix include Syncthing: può prendere il suo posto.")
                             Button(onClick = { vai<ImportaActivity>() }) { Text("Passa a Ortix") }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { AppSyncthing.openOrFind(this@CentroActivity) }) { Text("Apri l'app esterna") }
-                                TextButton(onClick = { vai<CollegaActivity>() }) { Text("Collegamento") }
-                            }
+                            TextButton(onClick = { vai<CollegaActivity>() }) { Text("Collegamento") }
                         }
                     }
                 }
@@ -197,11 +194,11 @@ class CentroActivity : Schermata() {
                     SempreAcceso.primaVolta(this@CentroActivity)
                 }
             }
-        }) { Text("Avvia Syncthing in Ortix") }
+        }) { Text("Riaccendi la sincronizzazione") }
     }
 
     @Composable
-    private fun MotoreInterno(phase: Fase, master: Boolean = true) = Gruppo {
+    private fun MotoreInterno(phase: Fase, master: Boolean = true, current: Quadro? = null) = Gruppo {
         var active by remember(resumes) { mutableStateOf(settings.attivo) }
         var rules by remember(resumes) { mutableStateOf(settings.regole) }
         fun save(value: it.ortix.file.motore.Regole) {
@@ -258,11 +255,16 @@ class CentroActivity : Schermata() {
                 save(rules.copy(fermoInRisparmio = it))
             }
         }
+        if (phase != Fase.BLOCCATO) current?.daTogliere?.let { other ->
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { AltraDaTogliere(other) }
+        }
         if (phase == Fase.BLOCCATO || phase == Fase.ERRORE) {
             FlowRow(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AltriSyncthing.installate(this@CentroActivity).firstOrNull { it.sveglia }?.let { awake ->
-                    Button(onClick = { startActivity(AltriSyncthing.paginaApp(awake.pacchetto)) }) {
-                        Text("Ferma ${awake.nome}")
+                if (phase == Fase.BLOCCATO) {
+                    AltriSyncthing.installate(this@CentroActivity).firstOrNull { it.sveglia }?.let { awake ->
+                        Button(onClick = { startActivity(AltriSyncthing.paginaApp(awake.pacchetto)) }) {
+                            Text("Disinstalla ${awake.nome}")
+                        }
                     }
                 }
                 OutlinedButton(onClick = { MotoreService.aggiorna(this@CentroActivity, true) }) { Text("Riprova") }
@@ -475,12 +477,6 @@ class CentroActivity : Schermata() {
                                 resumes++
                             }
                         }
-                    )
-                }
-                if (road != Strada.INTERNA) {
-                    Riga(
-                        R.drawable.ortix_collegata, "Collega un'altra app Syncthing", "Con la sua chiave API",
-                        onClick = { vai<CollegaActivity>() }, trailing = { Freccia() }
                     )
                 }
             }

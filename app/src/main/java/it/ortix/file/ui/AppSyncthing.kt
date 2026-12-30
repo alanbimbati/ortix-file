@@ -1,43 +1,21 @@
 package it.ortix.file.ui
 
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.core.content.getSystemService
 import java.io.File
 
-/** L'app Syncthing di questo telefono: solo per aprirla o cercarla, mai per comandarla. */
+/** Un'altra app Syncthing su questo telefono: solo per sapere se c'è. Ortix non la apre e non la cerca. */
 object AppSyncthing {
-    private const val FORK = "com.github.catfriend1.syncthingfork"
-    private val PACKAGES =
-        listOf(FORK, "com.github.catfriend1.syncthingandroid", "com.nutomic.syncthingandroid")
+    private val PACKAGES = it.ortix.file.motore.AltriSyncthing.NOMI.keys
 
     private fun launcher(context: Context): Intent? =
         PACKAGES.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
 
     fun isInstalled(context: Context): Boolean = launcher(context) != null
-
-    /** Apre Syncthing o, se manca, la sua pagina nel negozio di app o su F-Droid. */
-    fun openOrFind(context: Context) {
-        val intents = listOfNotNull(
-            launcher(context),
-            Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$FORK")),
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/packages/$FORK"))
-        )
-        for (intent in intents) {
-            try {
-                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                return
-            } catch (e: ActivityNotFoundException) {
-                continue
-            }
-        }
-        context.avviso("Cerca «Syncthing-Fork» su F-Droid.")
-    }
 }
 
 fun Context.copiaPercorso(directory: File) {

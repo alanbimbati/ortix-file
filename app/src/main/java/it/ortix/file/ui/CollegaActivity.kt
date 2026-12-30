@@ -101,7 +101,6 @@ class CollegaActivity : Schermata() {
                         }
                         item { Collegato(quadro) }
                     } else {
-                        if (!quadro.installed && quadro.running != true) item { Installa() }
                         if (directory != null || quadro.folders.isEmpty()) {
                             item { Aggiungi(directory) }
                         }
@@ -143,7 +142,7 @@ class CollegaActivity : Schermata() {
             } catch (e: SyncthingException) {
                 message = when (e.problema) {
                     Problema.NON_RAGGIUNGIBILE ->
-                        "${StatoComune.SPENTO.text}. Aprilo, aspetta che sia attivo e riprova."
+                        "${StatoComune.SPENTO.text}. Riprova quando è attivo."
                     Problema.CHIAVE_ERRATA ->
                         "Syncthing ha rifiutato questa chiave. Copiala di nuovo: forse è cambiata."
                     else -> e.problema.testo
@@ -172,11 +171,6 @@ class CollegaActivity : Schermata() {
     @Composable
     private fun Stato(current: Quadro?) = CartaStato(current?.summary) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (current?.installed == true) {
-                Button(onClick = { AppSyncthing.openOrFind(this@CollegaActivity) }) {
-                    Text("Apri Syncthing")
-                }
-            }
             OutlinedButton(
                 onClick = {
                     esegui {
@@ -193,15 +187,6 @@ class CollegaActivity : Schermata() {
 
     @Composable
     private fun Passo(text: String) = Text("•  $text", Modifier.padding(start = 4.dp))
-
-    @Composable
-    private fun Installa() = Riquadro {
-        Text("Installa Syncthing-Fork", style = MaterialTheme.typography.titleMedium)
-        Text("È l'app gratuita che copia le cartelle tra i tuoi dispositivi, senza passare da un cloud.")
-        Button(onClick = { AppSyncthing.openOrFind(this@CollegaActivity) }) {
-            Text("Cerca Syncthing-Fork")
-        }
-    }
 
     @Composable
     private fun Aggiungi(directory: File?) = Riquadro {

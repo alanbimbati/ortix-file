@@ -56,7 +56,9 @@ class Quadro(
     /** Il motore è quello di Ortix. */
     val interna: Boolean,
     /** L'altro Syncthing da cui si può passare a Ortix, se ce n'è uno. */
-    val altra: String? = null
+    val altra: String? = null,
+    /** Sincronizza Ortix, ma un'altra app Syncthing è ancora installata: va tolta. */
+    val daTogliere: AltriSyncthing.Altra? = null
 ) {
     val doubtfulVersion: String? get() = folders.firstNotNullOfOrNull { it.second.doubtfulVersion }
 }
@@ -69,6 +71,7 @@ suspend fun leggiQuadro(context: Context): Quadro {
         .sortedBy { it.first.name.lowercase() }
     val installed = AppSyncthing.isInstalled(context)
     val centro = Centro(context)
+    val others = AltriSyncthing.installate(context)
     val engine = Motore.stato.value
     if (centro.strada == Strada.INTERNA && engine.fase != Fase.ACCESO) {
         val waiting = engine.fase == Fase.ATTESA || engine.fase == Fase.AVVIO
@@ -77,16 +80,16 @@ suspend fun leggiQuadro(context: Context): Quadro {
             engine.testo.ifEmpty { "I file restano dove sono, ma non si aggiornano." },
             hasError = !waiting && engine.fase != Fase.SPENTO
         )
-        return Quadro(summary, folders, installed, false, null, true)
+        return Quadro(summary, folders, installed, false, null, true, daTogliere = others.firstOrNull())
     }
     val running = if (configured) null else repository.isRunning()
     val problem = if (configured) repository.lastProblem else null
     val interna = centro.strada == Strada.INTERNA
-    val altra = if (interna) null else AltriSyncthing.installate(context).firstOrNull()?.nome
+    val altra = if (interna) null else others.firstOrNull()?.nome
         ?: if (configured || running == true) "un altro Syncthing" else null
     return Quadro(
         Riepilogo.of(configured, problem, folders.map { it.second }, running, installed),
-        folders, installed, running, problem, interna, altra
+        folders, installed, running, problem, interna, altra, if (interna) others.firstOrNull() else null
     )
 }
 
@@ -192,9 +195,20 @@ fun Sezione(text: String) = Text(
     color = MaterialTheme.colorScheme.primary
 )
 
-/** Il motore di Ortix si accende solo per scelta esplicita. */
+/** Chi ha spento la sincronizzazione la riaccende da qui. */
 fun confermaAvvio(avvia: () -> Unit) = Conferma(
-    "Avviare Syncthing in Ortix?",
+    "Riaccendere la sincronizzazione?",
     "Ortix tiene acceso il suo Syncthing, con una notifica fissa. Nessuna cartella viene condivisa.",
-    "Avvia", avvia
+    "Accendi", avvia
 )
+
+/** Un'altra app Syncthing è ancora installata: si dice perché toglierla e si porta alla sua scheda di Android. */
+@Composable
+fun Schermata.AltraDaTogliere(altra: AltriSyncthing.Altra?) {
+    if (altra == null) return
+    Text(AltriSyncthing.avviso(listOf(altra))!!, color = MaterialTheme.colorScheme.error)
+    androidx.compose.material3.OutlinedButton(onClick = { startActivity(AltriSyncthing.paginaApp(altra.pacchetto)) }) {
+        Text("Disinstalla ${altra.nome}")
+    }
+    TextButton(onClick = { vai<ImportaActivity>() }) { Text("Porta qui le sue cartelle") }
+}

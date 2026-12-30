@@ -14,7 +14,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.Size
 import androidx.annotation.StringRes
 import it.ortix.file.ui.CestinoActivity
-import it.ortix.file.ui.CollegaActivity
+import it.ortix.file.ui.CentroActivity
 import it.ortix.file.ui.HomeActivity
 import java8.nio.file.Path
 import java8.nio.file.Paths
@@ -361,7 +361,7 @@ private val menuItems: List<NavigationItem>
     get() = listOf(
         IntentMenuItem(R.drawable.ortix_casa, R.string.ortix_home, HomeActivity::class.createIntent()),
         IntentMenuItem(
-            R.drawable.ortix_in_corso, R.string.ortix_syncthing, CollegaActivity::class.createIntent()
+            R.drawable.ortix_in_corso, R.string.ortix_syncthing, CentroActivity::class.createIntent()
         ),
         IntentMenuItem(
             R.drawable.ortix_cestino, R.string.ortix_trash, CestinoActivity::class.createIntent()

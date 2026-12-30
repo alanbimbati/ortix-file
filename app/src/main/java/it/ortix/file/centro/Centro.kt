@@ -319,7 +319,7 @@ class Centro(context: Context) {
         }
         if (waiting) return Codici.ATTESA to "La cartella si sta preparando."
         val sync = sincronizzazione(directory)
-        return codice(sync.state) to sync.aspetto().text
+        return codice(sync.state) to spiegazione(sync.state, sync.containsLinked, sync.aspetto().text)
     }
 
     fun conflitti(directory: File): List<Conflitto> = Conflitto.find(directory)
@@ -341,6 +341,16 @@ class Centro(context: Context) {
             SyncState.CONFLICT, SyncState.ERROR -> Codici.ERRORE
             SyncState.UNKNOWN -> Codici.SCONOSCIUTO
         }
+
+        /**
+         * La frase sotto il titolo nelle altre app. Per «non collegata» il testo di Ortix è uguale al
+         * titolo che l'app mostra già: lì si dice che cosa fare.
+         */
+        fun spiegazione(state: SyncState, contieneCollegate: Boolean, testo: String): String =
+            if (state == SyncState.OUTSIDE && !contieneCollegate) NON_COLLEGATA else testo
+
+        const val NON_COLLEGATA =
+            "Resta solo su questo telefono. Per averla anche sugli altri dispositivi, condividila in Ortix."
 
         fun relativa(cartella: String): String = when (cartella) {
             "Foto" -> Environment.DIRECTORY_DCIM

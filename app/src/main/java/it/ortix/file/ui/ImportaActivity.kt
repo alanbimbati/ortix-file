@@ -90,7 +90,7 @@ class ImportaActivity : Schermata() {
                 MotoreService.aggiorna(this@ImportaActivity)
                 withTimeoutOrNull(30_000) { Motore.stato.first { it.fase == Fase.SPENTO } }
                     ?: throw IOException("Il motore non si è ancora spento. Riprova.")
-                val obstacle = AltriSyncthing.impedimento(this@ImportaActivity, Motore(this@ImportaActivity).porta)
+                val obstacle = AltriSyncthing.attivo(this@ImportaActivity, Motore(this@ImportaActivity).porta)
                 if (obstacle != null) throw IOException(obstacle)
                 withContext(Dispatchers.IO) { Importazione.applica(this@ImportaActivity, current) }
                 settings.importato = true
@@ -113,7 +113,7 @@ class ImportaActivity : Schermata() {
     @Composable
     override fun Contenuto() {
         val obstacle by produceState<String?>("…", resumes) {
-            value = AltriSyncthing.impedimento(this@ImportaActivity, Motore(this@ImportaActivity).porta)
+            value = AltriSyncthing.attivo(this@ImportaActivity, Motore(this@ImportaActivity).porta)
         }
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             uri?.let { leggi(null) { contentResolver.openInputStream(it) } }

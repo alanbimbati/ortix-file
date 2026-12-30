@@ -134,7 +134,7 @@ class DettaglioActivity : Schermata() {
                 }
             }
             if (sync.state == SyncState.OUTSIDE && !sync.directory) {
-                Text("Per averne una copia, mettilo in una cartella condivisa con Syncthing.")
+                Text("Per averne una copia, mettilo in una cartella condivisa.")
             }
         }
     }
@@ -145,23 +145,17 @@ class DettaglioActivity : Schermata() {
         val directory = if (sync.directory) file else file.parentFile
         when (sync.state) {
             SyncState.LINKED -> if (!repository.isConfigured) {
-                Button(onClick = { vai<CollegaActivity>() }) { Text("Vedi su quali dispositivi") }
+                Button(onClick = { vai<CentroActivity>() }) { Text("Vedi la sincronizzazione") }
             }
             SyncState.UNREACHABLE -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (Centro(this@DettaglioActivity).strada == Strada.INTERNA) {
-                    Button(onClick = { vai<CentroActivity>() }) { Text("Vedi la sincronizzazione") }
-                } else {
-                    Button(onClick = { AppSyncthing.openOrFind(this@DettaglioActivity) }) {
-                        Text("Apri l'app esterna")
-                    }
-                }
+                Button(onClick = { vai<CentroActivity>() }) { Text("Vedi la sincronizzazione") }
                 OutlinedButton(onClick = { repository.invalidate() }) { Text("Ricontrolla") }
             }
             SyncState.OUTSIDE -> if (directory != null && !sync.containsLinked) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
-                        startActivity(CollegaActivity.intent(this@DettaglioActivity, directory))
-                    }) { Text("Come collegarla") }
+                        startActivity(CondivisioneActivity.intent(this@DettaglioActivity, directory))
+                    }) { Text("Condividi questa cartella") }
                     OutlinedButton(onClick = { copiaPercorso(directory) }) {
                         Text("Copia il percorso")
                     }

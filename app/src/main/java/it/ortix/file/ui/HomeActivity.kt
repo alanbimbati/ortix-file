@@ -235,26 +235,20 @@ class HomeActivity : Schermata() {
                     if (current.summary.state == StatoComune.SPENTO) {
                         Button(onClick = { vai<CentroActivity>() }) { Text("Vedi che cosa serve") }
                     }
+                    AltraDaTogliere(current.daTogliere)
                 }
                 other != null -> {
                     Text("Ortix include Syncthing: può fare tutto da sé, al posto di $other.")
                     Button(onClick = { vai<ImportaActivity>() }) { Text("Passa a Ortix") }
-                    when {
-                        current.problem != null && current.problem != Problema.NON_RAGGIUNGIBILE ->
-                            TextButton(onClick = { vai<CollegaActivity>() }) { Text("Rivedi il collegamento") }
-                        current.installed ->
-                            TextButton(onClick = { AppSyncthing.openOrFind(this@HomeActivity) }) {
-                                Text("Apri $other (app esterna)")
-                            }
-                        else -> TextButton(onClick = { repository.invalidate() }) { Text("Ricontrolla") }
-                    }
-                    if (!repository.isConfigured) {
-                        TextButton(onClick = { vai<CollegaActivity>() }) { Text("Continua con $other") }
+                    if (current.problem != null && current.problem != Problema.NON_RAGGIUNGIBILE) {
+                        TextButton(onClick = { vai<CollegaActivity>() }) { Text("Rivedi il collegamento") }
+                    } else {
+                        TextButton(onClick = { repository.invalidate() }) { Text("Ricontrolla") }
                     }
                 }
                 else -> {
-                    Text("Syncthing è già dentro Ortix: non serve installare altro.")
-                    Button(onClick = { chiediAvvio() }) { Text("Avvia Syncthing in Ortix") }
+                    Text("La sincronizzazione è spenta: i file restano dove sono.")
+                    Button(onClick = { chiediAvvio() }) { Text("Riaccendi la sincronizzazione") }
                     TextButton(onClick = { vai<SincronizzaActivity>() }) {
                         Text("Scegli che cosa sincronizzare")
                     }

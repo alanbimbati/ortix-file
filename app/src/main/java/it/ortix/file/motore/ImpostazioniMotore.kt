@@ -7,9 +7,16 @@ import org.json.JSONArray
 class ImpostazioniMotore(context: Context) {
     private val prefs = context.getSharedPreferences("ortix_motore", Context.MODE_PRIVATE)
 
-    /** Alan ha scelto il motore di Ortix e lo vuole acceso. */
+    /** Un'altra app Syncthing collegata con la sua chiave prima della 0.9.1: resta com'è finché non si passa a Ortix. */
+    private val collegataFuori = !prefs.contains("attivo") &&
+        context.getSharedPreferences("ortix_syncthing", Context.MODE_PRIVATE).contains("url")
+
+    /**
+     * La sincronizzazione è voluta accesa. Senza una scelta salvata lo è: Ortix è Syncthing, da solo.
+     * Spenta resta solo per chi l'ha spenta, o per chi aveva già collegato un'altra app.
+     */
     var attivo: Boolean
-        get() = prefs.getBoolean("attivo", false)
+        get() = prefs.getBoolean("attivo", accesaSenzaScelta(collegataFuori))
         set(value) = prefs.edit().putBoolean("attivo", value).apply()
 
     /** L'identità viene dall'esportazione di un'altra app: quella non deve più ripartire. */
@@ -50,5 +57,10 @@ class ImpostazioniMotore(context: Context) {
     fun togli(piano: Piano) {
         val rest = coda().toMutableList().apply { remove(piano) }
         prefs.edit().putString("coda", JSONArray(rest.map { it.toJson() }).toString()).commit()
+    }
+
+    companion object {
+        /** Senza una scelta salvata la sincronizzazione è accesa, tranne per chi aveva già collegato un'altra app. */
+        fun accesaSenzaScelta(collegataFuori: Boolean): Boolean = !collegataFuori
     }
 }

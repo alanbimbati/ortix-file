@@ -40,7 +40,7 @@ import java.io.IOException
 
 /**
  * Tiene acceso il motore quando è permesso: scelta di chi usa l'app, rete, carica, risparmio e
- * nessun altro Syncthing in giro. Ogni cambiamento passa da [controlla], uno alla volta.
+ * nessun altro Syncthing con la stessa identità. Ogni cambiamento passa da [controlla], uno alla volta.
  */
 class MotoreService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -90,7 +90,7 @@ class MotoreService : Service() {
         scope.launch {
             while (true) {
                 controlla()
-                // Anche senza segnali: un altro Syncthing può essersi risvegliato.
+                // Anche senza segnali: l'app da cui viene l'identità può essersi risvegliata.
                 withTimeoutOrNull(if (motore.acceso) 60_000L else 30_000L) { signals.receive() }
             }
         }
@@ -154,7 +154,7 @@ class MotoreService : Service() {
                 // 3 è il riavvio chiesto dall'interfaccia web, 0 lo spegnimento da lì.
                 if (code != 3 && code != 0) fallito("Il motore si è chiuso da solo (codice $code).")
             }
-            AltriSyncthing.impedimento(this, motore.porta)?.let {
+            AltriSyncthing.impedimento(this, motore.porta, settings.importato)?.let {
                 spegni()
                 return publish(Fase.BLOCCATO, it)
             }
