@@ -51,4 +51,14 @@ class AltriSyncthingTest {
         // Chi aveva collegato un'altra app con la chiave resta com'è finché non passa a Ortix.
         assertFalse(ImpostazioniMotore.accesaSenzaScelta(collegataFuori = true))
     }
+
+    @Test fun ilMotoreAccesoDaSoloRestaAccesoDopoUnRiavvio() {
+        // 0.9.1: l'indirizzo che il motore interno salva alla prima accensione lo faceva sembrare «un'altra app».
+        assertFalse(ImpostazioniMotore.collegataFuori(false, "https://127.0.0.1:8385", 8385))
+        assertFalse(ImpostazioniMotore.collegataFuori(false, null, null))
+        // Un'altra app collegata con la sua chiave resta com'è; chi ha scelto ha già deciso.
+        assertTrue(ImpostazioniMotore.collegataFuori(false, "http://127.0.0.1:8384", 8385))
+        assertTrue(ImpostazioniMotore.collegataFuori(false, "http://127.0.0.1:8384", null))
+        assertFalse(ImpostazioniMotore.collegataFuori(true, "http://127.0.0.1:8384", 8385))
+    }
 }

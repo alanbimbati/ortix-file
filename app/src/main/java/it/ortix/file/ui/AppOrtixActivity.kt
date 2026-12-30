@@ -48,6 +48,7 @@ import it.ortix.file.centro.Firme
 import it.ortix.file.centro.Sovrapposizione
 import it.ortix.file.centro.occupata
 import it.ortix.file.centro.proponibile
+import it.ortix.file.centro.Uso
 import it.ortix.file.sync.DispositivoInAttesa
 import it.ortix.file.sync.StDevice
 import it.ortix.file.sync.elenco
@@ -122,8 +123,44 @@ class AppOrtixActivity : Schermata() {
     private val centro by lazy { Centro(this) }
     private var changes by mutableIntStateOf(0)
 
+    /**
+     * Chi ha accettato la cartella di un'app prima della 0.9.2 l'ha in «Ortix/<Nome> di <telefono>», dove
+     * l'app non guarda: da qui gliela si dà, senza spostare niente.
+     */
+    @Composable
+    private fun Arrivate(app: AppOrtix, folders: List<CartellaNota>, ask: (Conferma) -> Unit) {
+        folders.forEach { folder ->
+            val directory = File(folder.percorso)
+            Text(
+                "Da un altro dispositivo è arrivata «${folder.nome}», in ${breve(directory)}.",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            TextButton(onClick = {
+                ask(
+                    Conferma(
+                        "Usare «${folder.nome}» per ${app.nome}?",
+                        "${app.nome} leggerà e scriverà in ${breve(directory)}, che resta sincronizzata com'è. " +
+                            "Non si sposta e non si cancella niente: i file della cartella di adesso restano lì.",
+                        "Usa questa"
+                    ) {
+                        try {
+                            centro.assegna(app, directory)
+                            centro.segui(app.pacchetto, directory)
+                            avviso("${app.nome} ora usa ${breve(directory)}")
+                        } catch (e: IOException) {
+                            avviso(e.message ?: "Non riuscito")
+                        }
+                        changes++
+                    }
+                )
+            }) { Text("Usa questa") }
+        }
+    }
+
     private class Dati(
-        val apps: List<Triple<AppOrtix, File?, String>>, val devices: List<StDevice>, val note: List<CartellaNota>
+        val apps: List<Triple<AppOrtix, File?, String>>, val devices: List<StDevice>, val note: List<CartellaNota>,
+        /** Per pacchetto: cartelle dell'app arrivate da un altro dispositivo in un posto diverso dal suo. */
+        val arrivate: Map<String, List<CartellaNota>>
     )
 
     override fun onResume() {
@@ -138,13 +175,21 @@ class AppOrtixActivity : Schermata() {
         val access = remember(changes) { haAccessoAiFile() }
         val data by produceState<Dati?>(null, version, changes) {
             value = withContext(Dispatchers.IO) {
+                val all = AppOrtix.elenco(this@AppOrtixActivity)
+                val shared = centro.condivise()
+                val apps = AppOrtix.conCartella(
+                    AppOrtix.installate(this@AppOrtixActivity), { centro.conDati(centro.proposta(it)) }
+                ) { centro.assegnazioni.cartella(it) != null }
                 Dati(
-                    AppOrtix.conCartella(AppOrtix.installate(this@AppOrtixActivity)) {
-                        centro.assegnazioni.cartella(it) != null
-                    }.map {
+                    apps.map {
                         val directory = centro.assegnazioni.cartella(it.pacchetto)
                         Triple(it, directory, centro.codice(directory).second)
-                    }, centro.dispositivi(), centro.note()
+                    }, centro.dispositivi(), centro.note(),
+                    apps.associate { app ->
+                        app.pacchetto to AppOrtix.arrivate(
+                            app, all, shared, centro.assegnazioni.cartella(app.pacchetto)?.path
+                        )
+                    }
                 )
             }
         }
@@ -183,7 +228,12 @@ class AppOrtixActivity : Schermata() {
                     return@LazyColumn
                 }
                 if (current.apps.isEmpty()) {
-                    item { Text("Qui non c'è nessun'altra app Ortix.") }
+                    item {
+                        Text(
+                            "Nessuna app Ortix ha ancora una cartella da preparare: ognuna la chiede da sola la " +
+                                "prima volta che le serve."
+                        )
+                    }
                     return@LazyColumn
                 }
                 item {
@@ -210,6 +260,7 @@ class AppOrtixActivity : Schermata() {
                                         picking = app
                                         picker.launch(null)
                                     }) { Text("Cambia cartella") }
+                                    Arrivate(app, current.arrivate[app.pacchetto].orEmpty()) { question = it }
                                 }
                                 Checkbox(app.pacchetto !in excluded, {
                                     excluded = if (it) excluded - app.pacchetto else excluded + app.pacchetto
@@ -286,6 +337,7 @@ class AppOrtixActivity : Schermata() {
                                             }
                                         }) { Text("Togli") }
                                     }
+                                    Arrivate(app, current.arrivate[app.pacchetto].orEmpty()) { question = it }
                                 }
                             }
                         }
@@ -316,7 +368,7 @@ class RichiestaActivity : Schermata() {
         val app = remember {
             AppOrtix.installate(this).firstOrNull { it.pacchetto == intent.getStringExtra(PACCHETTO) }
         }
-        if (app == null) {
+        if (app == null || app.uso == Uso.MAI) {
             finish()
             return
         }
@@ -324,8 +376,10 @@ class RichiestaActivity : Schermata() {
         var directory by remember {
             val roots = volumi(this).map { it.root.path }
             mutableStateOf(
-                intent.getStringExtra(PERCORSO)?.takeIf { proponibile(it, roots) }?.let { File(it) }
-                    ?: previous ?: centro.proposta(app.copy(cartella = app.cartella.ifEmpty { app.nome }))
+                Centro.richiesta(
+                    intent.getStringExtra(PERCORSO)?.takeIf { proponibile(it, roots) }?.let { File(it) },
+                    previous, centro.proposta(app.copy(cartella = app.cartella.ifEmpty { app.nome }))
+                )
             )
         }
         var devices by remember { mutableStateOf<Set<String>>(emptySet()) }

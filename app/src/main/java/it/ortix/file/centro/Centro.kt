@@ -112,10 +112,16 @@ class Centro(context: Context) {
      */
     @Throws(IOException::class)
     suspend fun applica(piano: Piano) = withContext(Dispatchers.IO) {
+        piano.cartelle.firstOrNull { vietata(File(it.percorso)) }?.let {
+            throw IOException("«${File(it.percorso).name}» non si sincronizza.")
+        }
+        piano.cartelle.forEach {
+            Piano.prepara(File(it.percorso))
+            escludiVietate(File(it.percorso))
+        }
         if (strada == Strada.ESTERNA) {
             repository.commands { piano.applica(it) }
         } else {
-            piano.cartelle.forEach { Piano.prepara(File(it.percorso)) }
             engine.accoda(piano)
             engine.attivo = true
             MotoreService.aggiorna(context, true)
@@ -205,6 +211,7 @@ class Centro(context: Context) {
 
     /** [percorso] se quell'app ne può sapere lo stato, altrimenti null. */
     fun consentita(app: AppOrtix, percorso: String): File? {
+        if (app.uso == Uso.MAI) return null
         val roots = listOfNotNull(assegnazioni.cartella(app.pacchetto), propria(app)).map { it.path } +
             assegnazioni.seguite(app.pacchetto) + comuni(app)
         val directory = File(percorso)
@@ -216,6 +223,7 @@ class Centro(context: Context) {
 
     /** Cartelle di cui l'app può sapere lo stato, e se ognuna è condivisa. */
     suspend fun cartelle(app: AppOrtix): List<Pair<File, Boolean>> = withContext(Dispatchers.IO) {
+        if (app.uso == Uso.MAI) return@withContext emptyList()
         val shared = condivise()
         val own = propria(app)?.path
         val paths = listOfNotNull(assegnazioni.cartella(app.pacchetto)?.path) +
@@ -249,6 +257,7 @@ class Centro(context: Context) {
                 throw IOException("Accendi la sincronizzazione, poi riprova.")
             }
         }
+        Piano.ripulisci(stato.percorso)
         Osservatore.segnala(context)
     }
 
@@ -269,6 +278,26 @@ class Centro(context: Context) {
         assegnazioni.togli(pacchetto)
         Osservatore.segnala(context)
     }
+
+    /** Vero per le cartelle che non si condividono mai (oggi solo quella di Wallet). */
+    fun vietata(directory: File): Boolean {
+        @Suppress("DEPRECATION")
+        val root = Environment.getExternalStorageDirectory().path
+        val path = directory.path
+        return path.startsWith("$root/") && vietata(path.removePrefix("$root/"), AppOrtix.elenco(context))
+    }
+
+    /** Condividendo `Ortix/` intera, le cartelle che non si condividono mai restano fuori. */
+    private fun escludiVietate(directory: File) {
+        @Suppress("DEPRECATION")
+        val ortix = File(Environment.getExternalStorageDirectory(), "Ortix")
+        if (!directory.path.equals(ortix.path, true)) return
+        AppOrtix.vietate(AppOrtix.elenco(context)).forEach { Album.escludi(directory, File(directory, it)) }
+    }
+
+    /** Vero se in quella cartella c'è già qualcosa oltre ai file di servizio della sincronizzazione. */
+    fun conDati(directory: File): Boolean =
+        directory.list().orEmpty().any { it != ".stfolder" && it != ".stignore" }
 
     /** Foto e Musica hanno già le cartelle di Android: le altre nascono in `Ortix/<Nome>`. */
     fun proposta(app: AppOrtix): File {
@@ -319,7 +348,9 @@ class Centro(context: Context) {
         }
         if (waiting) return Codici.ATTESA to "La cartella si sta preparando."
         val sync = sincronizzazione(directory)
-        return codice(sync.state) to spiegazione(sync.state, sync.containsLinked, sync.aspetto().text)
+        val text = spiegazione(sync.state, sync.containsLinked, sync.aspetto().text)
+        // L'app scrive lo stesso: deve poter dire che da qui non parte niente.
+        return codice(sync.state) to if (sync.folder?.type == "receiveonly") "$text $SOLO_RICEZIONE" else text
     }
 
     fun conflitti(directory: File): List<Conflitto> = Conflitto.find(directory)
@@ -351,6 +382,32 @@ class Centro(context: Context) {
 
         const val NON_COLLEGATA =
             "Resta solo su questo telefono. Per averla anche sugli altri dispositivi, condividila in Ortix."
+
+        /**
+         * Dove va una cartella offerta da un altro dispositivo, relativo alla memoria interna: quella
+         * dell'app a cui appartiene, se si riconosce, altrimenti il nome dell'offerta. Codice puro.
+         */
+        fun arrivo(id: String, etichetta: String, apps: List<AppOrtix>): Pair<String, AppOrtix?> {
+            if (Album.album(id, etichetta)) return Album.arrivo(id, etichetta) to null
+            val app = AppOrtix.daOfferta(etichetta, apps)
+            return (app?.let { "Ortix/${it.cartella}" } ?: Album.arrivo(id, etichetta)) to app
+        }
+
+        /** Se [relativo] (dalla memoria interna) è una cartella che non si condivide mai, o ci sta dentro. */
+        fun vietata(relativo: String, apps: List<AppOrtix>): Boolean {
+            val parts = relativo.trim('/').split('/')
+            return parts.size >= 2 && parts[0].equals("Ortix", true) &&
+                AppOrtix.vietate(apps).any { it.equals(parts[1], true) }
+        }
+
+        /**
+         * La cartella da mostrare a un'app che ne chiede una: quella che propone lei, se è accettabile,
+         * poi quella che ha già, e solo alla fine la predefinita. Chi ne aveva scelta un'altra la tiene.
+         */
+        fun richiesta(proposta: File?, precedente: File?, predefinita: File): File =
+            proposta ?: precedente ?: predefinita
+
+        const val SOLO_RICEZIONE = "Questo telefono riceve soltanto: quello che cambi qui non va agli altri."
 
         fun relativa(cartella: String): String = when (cartella) {
             "Foto" -> Environment.DIRECTORY_DCIM

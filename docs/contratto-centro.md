@@ -79,3 +79,14 @@ del selettore è `CentroOrtix.Percorsi.documento`): **chi li ha copiati li ricop
 Un file è di conflitto se si chiama `nome.sync-conflict-AAAAMMGG-hhmmss-XXXXXXX.est`, con `XXXXXXX` di lettere
 `A`–`Z` e cifre `2`–`7`: è il codice breve che Syncthing mette sempre (base32). Nelle prove vanno usati codici così
 (`ABCDEFG`, non `ABC1234`).
+
+## Dalla 0.9.2
+
+Contratto ancora 2, client invariato. Per le altre app cambia:
+
+- Password ha la cartella predefinita `Ortix/Password`; Wallet non ne può avere (richieste rifiutate, `non_assegnata`).
+- Una cartella accettata da un altro dispositivo che porta il nome dell'app («Calendario», «Ortix Calendario»,
+  «Calendario di <telefono>») finisce in `Ortix/<Nome>` e viene assegnata all'app: l'app la trova con `stato`.
+- Chi accetta può scegliere «Solo ricezione»: la `spiegazione` finisce con `Centro.SOLO_RICEZIONE`.
+- Il fornitore `it.ortix.file.cartelle` ha `FLAG_SUPPORTS_MOVE` e `moveDocument` dentro la stessa cartella assegnata
+  (una rinomina, mai sovrascrive). Altrove: copia, rilettura, eliminazione.

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -36,6 +37,7 @@ import it.ortix.file.centro.AppOrtix
 import it.ortix.file.centro.Centro
 import it.ortix.file.centro.Condivisione
 import it.ortix.file.centro.Sovrapposizione
+import it.ortix.file.centro.Uso
 import it.ortix.file.centro.proponibile
 import it.ortix.file.motore.Motore
 import it.ortix.file.sync.DispositivoInAttesa
@@ -67,7 +69,7 @@ class CondivisioneActivity : Schermata() {
     override fun Contenuto() {
         val packageName = intent.getStringExtra(PACCHETTO)
         val app = remember { AppOrtix.installate(this).firstOrNull { it.pacchetto == packageName } }
-        if (packageName != null && app == null) {
+        if (packageName != null && (app == null || app.uso == Uso.MAI)) {
             finish()
             return
         }
@@ -78,6 +80,11 @@ class CondivisioneActivity : Schermata() {
         var directory by remember { mutableStateOf(iniziale(app)) }
         val target = directory
         // Il percorso proposto da un'app si controlla: deve essere una cartella vera e non privata.
+        if (target != null && centro.vietata(target)) {
+            avviso("«${target.name}» non si sincronizza: resta solo su questo telefono.")
+            finish()
+            return
+        }
         if (target == null || asked && (!proponibile(target.path, volumi(this).map { it.root.path }) ||
                 haAccessoAiFile() && !target.isDirectory && !(app != null && centro.preparaPropria(app, target)))
         ) {
@@ -277,29 +284,32 @@ class CondivisioneActivity : Schermata() {
                         }, Modifier.fillMaxWidth()) { Text("Fai vedere lo stato a ${app.nome}") }
                     }
                 }
-                item { Dispositivi(changes) }
-                if (shared) {
-                    item {
-                        OutlinedButton(onClick = {
-                            question = Conferma(
-                                "Smettere di condividere «${state.nome}»?",
-                                "I file restano qui e sugli altri dispositivi, ma da adesso ognuno va per conto suo.",
-                                "Smetti"
-                            ) {
-                                run("Non è più condivisa") {
-                                    centro.smetti(state)
-                                    if (!asked) app?.let { centro.togli(it.pacchetto) }
+                // Chi è venuto per smettere trova il tasto subito, sopra l'elenco dei dispositivi.
+                val fine: LazyListScope.() -> Unit = {
+                    if (shared) {
+                        item {
+                            OutlinedButton(onClick = {
+                                question = Conferma(
+                                    "Smettere di condividere «${state.nome}»?",
+                                    "I file restano qui e sugli altri dispositivi, ma da adesso ognuno va per conto suo.",
+                                    "Smetti"
+                                ) {
+                                    // La cartella resta dell'app: smettere di condividere non gliela toglie.
+                                    run("Non è più condivisa") { centro.smetti(state) }
                                 }
-                            }
-                        }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Smetti di condividere") }
-                    }
-                } else if (revoke && app != null) {
-                    item {
-                        OutlinedButton(onClick = {
-                            run("${app.nome} non vede più la cartella") { centro.togli(app.pacchetto) }
-                        }, Modifier.fillMaxWidth()) { Text("Scollega ${app.nome}") }
+                            }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Smetti di condividere") }
+                        }
+                    } else if (revoke && app != null) {
+                        item {
+                            OutlinedButton(onClick = {
+                                run("${app.nome} non vede più la cartella") { centro.togli(app.pacchetto) }
+                            }, Modifier.fillMaxWidth()) { Text("Scollega ${app.nome}") }
+                        }
                     }
                 }
+                if (revoke) fine()
+                item { Dispositivi(changes) }
+                if (!revoke) fine()
             }
         }
         DialogoConferma(question) { question = null }

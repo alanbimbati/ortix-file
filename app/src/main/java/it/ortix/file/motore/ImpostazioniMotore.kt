@@ -7,9 +7,18 @@ import org.json.JSONArray
 class ImpostazioniMotore(context: Context) {
     private val prefs = context.getSharedPreferences("ortix_motore", Context.MODE_PRIVATE)
 
-    /** Un'altra app Syncthing collegata con la sua chiave prima della 0.9.1: resta com'è finché non si passa a Ortix. */
-    private val collegataFuori = !prefs.contains("attivo") &&
-        context.getSharedPreferences("ortix_syncthing", Context.MODE_PRIVATE).contains("url")
+    /**
+     * Un'altra app Syncthing collegata con la sua chiave prima della 0.9.1: resta com'è finché non si passa a
+     * Ortix. L'indirizzo salvato dal motore interno non conta: nella 0.9.1 contava, e dopo il primo riavvio
+     * dell'app la sincronizzazione accesa senza una scelta restava spenta.
+     */
+    private val collegataFuori by lazy {
+        collegataFuori(
+            prefs.contains("attivo"),
+            context.getSharedPreferences("ortix_syncthing", Context.MODE_PRIVATE).getString("url", null),
+            Motore(context).porta
+        )
+    }
 
     /**
      * La sincronizzazione è voluta accesa. Senza una scelta salvata lo è: Ortix è Syncthing, da solo.
@@ -62,5 +71,9 @@ class ImpostazioniMotore(context: Context) {
     companion object {
         /** Senza una scelta salvata la sincronizzazione è accesa, tranne per chi aveva già collegato un'altra app. */
         fun accesaSenzaScelta(collegataFuori: Boolean): Boolean = !collegataFuori
+
+        /** Codice puro: [url] è l'indirizzo del Syncthing collegato, [portaInterna] quella del motore di Ortix. */
+        fun collegataFuori(sceltaSalvata: Boolean, url: String?, portaInterna: Int?): Boolean =
+            !sceltaSalvata && url != null && url != "https://127.0.0.1:$portaInterna"
     }
 }

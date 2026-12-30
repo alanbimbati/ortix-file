@@ -37,6 +37,9 @@ public class ProvaActivity extends Activity {
         Button scrivi = new Button(this);
         scrivi.setText("Scrivi un file");
         scrivi.setOnClickListener(v -> new Thread(this::scrivi).start());
+        Button sposta = new Button(this);
+        sposta.setText("Sposta il file");
+        sposta.setOnClickListener(v -> new Thread(this::sposta).start());
         Button spia = new Button(this);
         spia.setText("Prova quello che è vietato");
         spia.setOnClickListener(v -> new Thread(this::vietato).start());
@@ -53,6 +56,7 @@ public class ProvaActivity extends Activity {
             page.addView(condividi);
         }
         page.addView(scrivi);
+        page.addView(sposta);
         page.addView(spia);
         page.addView(testo);
         ScrollView scroll = new ScrollView(this);
@@ -151,6 +155,33 @@ public class ProvaActivity extends Activity {
             dico("scritto=si");
         } catch (Exception e) {
             dico("scritto=no " + e);
+        }
+    }
+
+    /** Dal fornitore di Ortix: «dalla-prova.txt» finisce in «archivio»; la seconda volta lì c'è già. */
+    private void sposta() {
+        try {
+            Uri tree = DocumentsContract.buildTreeDocumentUri("it.ortix.file.cartelle", getPackageName() + ":");
+            String root = DocumentsContract.getTreeDocumentId(tree);
+            Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, root);
+            Uri file = DocumentsContract.buildDocumentUriUsingTree(tree, root + "dalla-prova.txt");
+            Uri archive = DocumentsContract.buildDocumentUriUsingTree(tree, root + "archivio");
+            int flags = -1;
+            try (Cursor cursor = getContentResolver().query(file,
+                    new String[]{DocumentsContract.Document.COLUMN_FLAGS}, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) flags = cursor.getInt(0);
+            }
+            dico("si_sposta=" + (flags >= 0 && (flags & DocumentsContract.Document.FLAG_SUPPORTS_MOVE) != 0));
+            try (Cursor cursor = getContentResolver().query(archive, null, null, null, null)) {
+                if (cursor == null || !cursor.moveToFirst()) throw new java.io.FileNotFoundException();
+            } catch (Exception e) {
+                archive = DocumentsContract.createDocument(getContentResolver(), parent,
+                        DocumentsContract.Document.MIME_TYPE_DIR, "archivio");
+            }
+            Uri moved = DocumentsContract.moveDocument(getContentResolver(), file, parent, archive);
+            dico("spostato=" + (moved == null ? "no" : DocumentsContract.getDocumentId(moved)));
+        } catch (Exception e) {
+            dico("spostato=no " + e);
         }
     }
 

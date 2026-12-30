@@ -177,4 +177,147 @@ class CentroTest {
             assertTrue(path, !proponibile(path, roots))
         }
     }
+
+    // 0.9.2: cartelle predefinite, offerte riconosciute, sola ricezione, spostamento
+
+    private fun app(packageName: String) = apps.first { it.pacchetto == packageName }
+
+    @Test fun passwordHaLaSuaCartellaEWalletNo() {
+        assertEquals("Password", app("it.ortix.password").cartella)
+        assertEquals(Uso.SI, app("it.ortix.password").uso)
+        assertEquals(Uso.MAI, app("dev.ortix.wallet").uso)
+        val later = apps.filter { it.uso == Uso.DOPO }.map { it.cartella }.toSet()
+        assertEquals(setOf("Chitarra", "Launcher", "Mappe", "Smartwatch", "Tastiera"), later)
+        // Restano tutte nel catalogo delle app.
+        assertTrue(apps.filter { it.uso != Uso.SI }.all { it.proposta })
+    }
+
+    @Test fun chiAvevaGiaUnAltraCartellaLaTiene() {
+        val before = File("/m/Documenti/Chiavi")
+        val default = File("/m/Ortix/Password")
+        assertEquals(before, Centro.richiesta(null, before, default))
+        assertEquals(default, Centro.richiesta(null, null, default))
+        // Quella che l'app propone si mostra, ma resta da confermare.
+        assertEquals(File("/m/Altro"), Centro.richiesta(File("/m/Altro"), before, default))
+    }
+
+    @Test fun leCartelleNonUsateNonSiPropongono() {
+        val launcher = app("it.ortix.launcher")
+        val wallet = app("dev.ortix.wallet")
+        val password = app("it.ortix.password")
+        val shown = AppOrtix.conCartella(apps) { false }
+        assertTrue(password in shown)
+        assertFalse(launcher in shown)
+        assertFalse(wallet in shown)
+        // Quando l'app la chiede, o quando contiene dei file, la riga c'è.
+        assertTrue(launcher in AppOrtix.conCartella(apps) { it == launcher.pacchetto })
+        assertTrue(launcher in AppOrtix.conCartella(apps, { it == launcher }) { false })
+        // Wallet mai, nemmeno con una vecchia assegnazione.
+        assertFalse(wallet in AppOrtix.conCartella(apps, { true }) { true })
+    }
+
+    @Test fun lOffertaDiUnAppSiRiconosce() {
+        val calendario = app("it.ortix.calendario")
+        for (label in listOf(
+            "Calendario", "calendario", "Ortix Calendario", "Calendario di Telefono", "Calendario di Telefono di Prova",
+            "Ortix Calendario di PC"
+        )) {
+            assertEquals(label, calendario, AppOrtix.daOfferta(label, apps))
+        }
+        assertEquals(app("it.ortix.voce"), AppOrtix.daOfferta("Spesa di Telefono", apps))
+        assertEquals(app("it.ortix.password"), AppOrtix.daOfferta("Password di Telefono", apps))
+        // Le cartelle di Android, Wallet e i nomi qualunque no.
+        for (label in listOf(
+            "Foto di Telefono", "Musica", "Wallet", "Ortix Wallet di Telefono", "Documenti di Telefono",
+            "Calendario vecchio", "Il Calendario", "di Telefono", ""
+        )) {
+            assertNull(label, AppOrtix.daOfferta(label, apps))
+        }
+    }
+
+    @Test fun lOffertaVaNellaCartellaDellApp() {
+        assertEquals(
+            "Ortix/Calendario" to app("it.ortix.calendario"),
+            Centro.arrivo("calendariodi-abcde-fghij", "Calendario di Telefono", apps)
+        )
+        assertEquals("Ortix/Vacanze di Telefono" to null, Centro.arrivo("x", "Vacanze di Telefono", apps))
+        // Un album resta un album, anche se il titolo è il nome di un'app.
+        assertEquals("Ortix/Foto/Note" to null, Centro.arrivo("foto-note-ab12", "Foto · Note", apps))
+    }
+
+    @Test fun chiHaAccettatoColNomeLungoLaRitrova() {
+        val calendario = app("it.ortix.calendario")
+        val shared = listOf(
+            CartellaNota("Calendario di Telefono", "/m/Ortix/Calendario di Telefono"),
+            CartellaNota("Note di Telefono", "/m/Ortix/Note di Telefono"), CartellaNota("Foto", "/m/DCIM")
+        )
+        assertEquals(
+            listOf(shared[0]), AppOrtix.arrivate(calendario, apps, shared, "/m/Ortix/Calendario")
+        )
+        assertEquals(listOf(shared[0]), AppOrtix.arrivate(calendario, apps, shared, null))
+        // Quella che l'app usa già non si ripropone.
+        assertTrue(AppOrtix.arrivate(calendario, apps, shared, "/m/ortix/calendario di telefono/").isEmpty())
+    }
+
+    @Test fun walletNonSiCondivide() {
+        assertTrue(Centro.vietata("Ortix/Wallet", apps))
+        assertTrue(Centro.vietata("Ortix/Ortix Wallet/dati", apps))
+        assertTrue(Centro.vietata("ortix/wallet", apps))
+        assertFalse(Centro.vietata("Ortix/Password", apps))
+        assertFalse(Centro.vietata("Ortix", apps))
+        assertFalse(Centro.vietata("Documenti/Wallet", apps))
+    }
+
+    @Test fun soloRicezioneNasceReceiveOnly() {
+        val folder = it.ortix.file.sync.CartellaDaCreare("id", "Nome", "/m/Ortix/Nome", false, listOf("D"), true)
+        val json = it.ortix.file.sync.ComandiSyncthing.folderJson(folder)
+        assertEquals("receiveonly", json.getString("type"))
+        assertTrue(json.has("versioning"))
+        assertEquals("sendreceive", it.ortix.file.sync.ComandiSyncthing.folderJson(folder.copy(soloRicezione = false)).getString("type"))
+        assertEquals("sendonly", it.ortix.file.sync.ComandiSyncthing.folderJson(folder.copy(soloInvio = true, soloRicezione = false)).getString("type"))
+        // La coda sopravvive a un riavvio, e quella scritta dalla 0.9.1 si legge ancora.
+        val piano = it.ortix.file.motore.Piano(emptyList(), listOf(folder))
+        assertEquals(piano, it.ortix.file.motore.Piano.fromJson(piano.toJson()))
+        val old = piano.toJson().apply { getJSONArray("cartelle").getJSONObject(0).remove("soloRicezione") }
+        assertFalse(it.ortix.file.motore.Piano.fromJson(old).cartelle.single().soloRicezione)
+    }
+
+    @Test fun ilFornitoreSpostaSoloConUnaRinomina() {
+        val root = temporary.newFolder("Note")
+        val a = File(root, "a").apply { mkdir() }
+        val b = File(root, "b").apply { mkdir() }
+        val file = File(a, "uno.txt").apply { writeText("uno") }
+        val moved = CartelleProvider.sposta(file, b)
+        assertEquals(File(b, "uno.txt"), moved)
+        assertFalse(file.exists())
+        assertEquals("uno", moved.readText())
+        // Mai sopra un file che c'è: restano tutti e due com'erano.
+        val again = File(a, "uno.txt").apply { writeText("altro") }
+        assertThrows(FileNotFoundException::class.java) { CartelleProvider.sposta(again, b) }
+        assertEquals("altro", again.readText())
+        assertEquals("uno", moved.readText())
+        // Mai una cartella dentro sé stessa, mai verso qualcosa che non è una cartella o non c'è.
+        val inner = File(a, "dentro").apply { mkdir() }
+        assertThrows(FileNotFoundException::class.java) { CartelleProvider.sposta(a, inner) }
+        assertThrows(FileNotFoundException::class.java) { CartelleProvider.sposta(a, a) }
+        assertThrows(FileNotFoundException::class.java) { CartelleProvider.sposta(again, moved) }
+        assertThrows(FileNotFoundException::class.java) { CartelleProvider.sposta(File(a, "manca"), b) }
+        assertTrue(a.isDirectory && inner.isDirectory)
+        // Una cartella intera, con quello che contiene.
+        assertEquals("altro", File(CartelleProvider.sposta(a, b), "uno.txt").readText())
+        // Fuori dalla cartella assegnata non si arriva: il percorso si ferma prima.
+        assertThrows(FileNotFoundException::class.java) { CartelleProvider.risolvi(root, "../fuori") }
+    }
+
+    @Test fun smettereDiCondividereNonLasciaFileInPiu() {
+        val directory = temporary.newFolder("Password")
+        it.ortix.file.motore.Piano.prepara(directory)
+        assertTrue(File(directory, ".stignore").isFile)
+        it.ortix.file.motore.Piano.ripulisci(directory)
+        assertTrue(directory.list()!!.isEmpty())
+        // Le regole cambiate a mano restano.
+        File(directory, ".stignore").writeText("mie\n")
+        it.ortix.file.motore.Piano.ripulisci(directory)
+        assertEquals("mie\n", File(directory, ".stignore").readText())
+    }
 }

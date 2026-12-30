@@ -31,7 +31,9 @@ class CartelleProvider : DocumentsProvider() {
 
     private fun file(documentId: String): File {
         val packageName = documentId.substringBefore(':')
+        // Un'app che non può avere una cartella non entra nemmeno in quella che aveva prima.
         val root = Assegnazioni(context!!).cartella(packageName)
+            ?.takeIf { AppOrtix.elenco(context!!).any { app -> app.pacchetto == packageName && app.uso != Uso.MAI } }
             ?: throw FileNotFoundException("Cartella non più assegnata")
         return risolvi(root, documentId.substringAfter(':', ""))
     }
@@ -44,9 +46,9 @@ class CartelleProvider : DocumentsProvider() {
         val flags = when {
             isRoot -> Document.FLAG_DIR_SUPPORTS_CREATE
             file.isDirectory -> Document.FLAG_DIR_SUPPORTS_CREATE or Document.FLAG_SUPPORTS_DELETE or
-                Document.FLAG_SUPPORTS_RENAME
+                Document.FLAG_SUPPORTS_RENAME or Document.FLAG_SUPPORTS_MOVE
             else -> Document.FLAG_SUPPORTS_WRITE or Document.FLAG_SUPPORTS_DELETE or
-                Document.FLAG_SUPPORTS_RENAME
+                Document.FLAG_SUPPORTS_RENAME or Document.FLAG_SUPPORTS_MOVE
         }
         newRow().add(Document.COLUMN_DOCUMENT_ID, documentId)
             .add(Document.COLUMN_DISPLAY_NAME, file.name)
@@ -139,6 +141,21 @@ class CartelleProvider : DocumentsProvider() {
         return id(parent, displayName).also { changed(it) }
     }
 
+    /** Solo dentro la stessa cartella assegnata: una rinomina, senza copie e senza sovrascrivere. */
+    override fun moveDocument(
+        sourceDocumentId: String, sourceParentDocumentId: String, targetParentDocumentId: String
+    ): String {
+        if (sourceDocumentId.endsWith(":") ||
+            sourceDocumentId.substringBefore(':') != targetParentDocumentId.substringBefore(':')
+        ) {
+            throw FileNotFoundException("Si sposta solo dentro la propria cartella")
+        }
+        val moved = sposta(file(sourceDocumentId), file(targetParentDocumentId))
+        revokeDocumentPermission(sourceDocumentId)
+        changed(sourceDocumentId)
+        return id(targetParentDocumentId, moved.name).also { changed(it) }
+    }
+
     override fun isChildDocument(parentDocumentId: String, documentId: String): Boolean = try {
         documentId.substringBefore(':') == parentDocumentId.substringBefore(':') &&
             contiene(file(parentDocumentId), file(documentId))
@@ -163,6 +180,21 @@ class CartelleProvider : DocumentsProvider() {
 
         private fun contiene(root: File, file: File): Boolean =
             file.path == root.path || file.path.startsWith(root.path + "/")
+
+        /**
+         * Sposta [source] dentro [targetDirectory] con una rinomina sola: o riesce tutta o non cambia niente.
+         * Non sovrascrive, non mette una cartella dentro sé stessa e non ripiega su copia ed eliminazione.
+         */
+        fun sposta(source: File, targetDirectory: File): File {
+            if (!source.exists()) throw FileNotFoundException(source.name)
+            if (!targetDirectory.isDirectory) throw FileNotFoundException("La destinazione non è una cartella")
+            if (contiene(source, targetDirectory)) throw FileNotFoundException("Una cartella non va dentro sé stessa")
+            val target = File(targetDirectory, source.name)
+            if (target.path == source.path) return source
+            if (target.exists()) throw FileNotFoundException("«${source.name}» lì c'è già")
+            if (!source.renameTo(target)) throw FileNotFoundException("Non riesco a spostare «${source.name}»")
+            return target
+        }
 
         /** Niente `..` né collegamenti che portino fuori dalla cartella. */
         fun risolvi(root: File, relative: String): File {

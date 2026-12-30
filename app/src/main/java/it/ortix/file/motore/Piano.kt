@@ -15,6 +15,7 @@ data class Piano(val dispositivi: List<DispositivoInAttesa>, val cartelle: List<
         .put("cartelle", JSONArray(cartelle.map {
             JSONObject().put("id", it.id).put("nome", it.nome).put("percorso", it.percorso)
                 .put("soloInvio", it.soloInvio).put("dispositivi", JSONArray(it.dispositivi))
+                .put("soloRicezione", it.soloRicezione)
         }))
 
     /** Ripetibile: ciò che c'è già resta com'è. */
@@ -36,8 +37,21 @@ data class Piano(val dispositivi: List<DispositivoInAttesa>, val cartelle: List<
                 throw IOException("Non riesco a creare «${directory.name}»")
             }
             val rules = File(directory, ".stignore")
-            if (!rules.exists()) {
-                rules.writeText("// Creato da Ortix\n" + IGNORATI.joinToString("\n") + "\n")
+            if (!rules.exists()) rules.writeText(REGOLE)
+        }
+
+        private val REGOLE = "// Creato da Ortix\n" + IGNORATI.joinToString("\n") + "\n"
+
+        /**
+         * Quando si smette di condividere: le regole scritte da [prepara] se ne vanno, così nella cartella
+         * resta solo quello che c'era. Se qualcuno le ha cambiate restano.
+         */
+        fun ripulisci(directory: File) {
+            val rules = File(directory, ".stignore")
+            try {
+                if (rules.isFile && rules.readText() == REGOLE) rules.delete()
+            } catch (e: IOException) {
+                // Non si legge: resta com'è.
             }
         }
 
@@ -51,7 +65,9 @@ data class Piano(val dispositivi: List<DispositivoInAttesa>, val cartelle: List<
                     val ids = f.getJSONArray("dispositivi")
                     CartellaDaCreare(
                         f.getString("id"), f.getString("nome"), f.getString("percorso"),
-                        f.getBoolean("soloInvio"), List(ids.length()) { ids.getString(it) }
+                        f.getBoolean("soloInvio"), List(ids.length()) { ids.getString(it) },
+                        // Le code scritte prima della 0.9.2 non lo hanno.
+                        f.optBoolean("soloRicezione", false)
                     )
                 }
             )

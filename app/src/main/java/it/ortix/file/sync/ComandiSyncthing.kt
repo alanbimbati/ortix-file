@@ -12,8 +12,17 @@ data class CartellaDaCreare(
     val percorso: String,
     /** Solo invio: quello che succede altrove non cambia il telefono. */
     val soloInvio: Boolean,
-    val dispositivi: List<String>
-)
+    val dispositivi: List<String>,
+    /** Solo ricezione: quello che si cambia sul telefono non va agli altri. */
+    val soloRicezione: Boolean = false
+) {
+    val tipo: String
+        get() = when {
+            soloRicezione -> "receiveonly"
+            soloInvio -> "sendonly"
+            else -> "sendreceive"
+        }
+}
 
 data class DispositivoInAttesa(val id: String, val nome: String)
 data class CartellaOfferta(val id: String, val nome: String, val dispositivo: String)
@@ -187,7 +196,7 @@ class ComandiSyncthing(private val client: ClienteSyncthing) {
 
         fun folderJson(folder: CartellaDaCreare): JSONObject = JSONObject()
             .put("id", folder.id).put("label", folder.nome).put("path", folder.percorso)
-            .put("type", if (folder.soloInvio) "sendonly" else "sendreceive")
+            .put("type", folder.tipo)
             .put("devices", JSONArray(folder.dispositivi.map { JSONObject().put("deviceID", it) }))
             // La memoria condivisa di Android non ha permessi da copiare.
             .put("ignorePerms", true)

@@ -6,13 +6,20 @@ import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,10 +32,13 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import it.ortix.file.centro.Album
+import it.ortix.file.centro.AppOrtix
 import it.ortix.file.centro.Centro
 import it.ortix.file.centro.Sovrapposizione
 import it.ortix.file.centro.Strada
@@ -69,6 +79,24 @@ class CentroActivity : Schermata() {
     private val settings by lazy { ImpostazioniMotore(this) }
     private var resumes by mutableIntStateOf(0)
     private var question by mutableStateOf<Conferma?>(null)
+    private var arrival by mutableStateOf<Arrivo?>(null)
+
+    /** Una cartella offerta da un altro dispositivo, dopo aver guardato dove andrebbe. */
+    private class Arrivo(
+        val offer: CartellaOfferta, val from: String, val snapshot: StSnapshot, val directory: File,
+        /** L'app a cui appartiene, se si riconosce e la sua cartella è libera. */
+        val app: AppOrtix?,
+        /** Vero se all'app si può assegnare: è installata e non ne usa un'altra. */
+        val assegna: Boolean,
+        /** La cartella diversa che l'app usa già. */
+        val altra: File?,
+        /** Nella destinazione ci sono già dei file. */
+        val piena: Boolean,
+        /** Dove va se si sceglie di non unirla; null se non c'è alternativa. */
+        val separata: File?,
+        /** La cartella condivisa che contiene l'album in arrivo. */
+        val parent: File?, val nota: String?
+    )
     private val section by lazy {
         intent.getStringExtra(SEZIONE)?.let { name -> SezioneCentro.entries.firstOrNull { it.name == name } }
     }
@@ -180,6 +208,7 @@ class CentroActivity : Schermata() {
             }
         }
         DialogoConferma(question) { question = null }
+        arrival?.let { DialogoArrivo(it) { arrival = null } }
     }
 
     @Composable
@@ -300,17 +329,32 @@ class CentroActivity : Schermata() {
         }
     }
 
-    /** Se c'è già si aggiunge solo il dispositivo; altrimenti si crea «Ortix/nome», o «Ortix/Foto/titolo». */
+    /**
+     * Se c'è già si aggiunge solo il dispositivo; altrimenti si crea la cartella dell'app a cui appartiene
+     * («Ortix/Calendario»), o «Ortix/nome», o «Ortix/Foto/titolo» per un album.
+     */
     private fun accetta(offer: CartellaOfferta, from: String, snapshot: StSnapshot) {
         if (snapshot.folders.any { it.id == offer.id }) {
             esegui("Cartella condivisa") { it.share(offer.id, listOf(offer.dispositivo)) }
             return
         }
         lifecycleScope.launch {
-            val relative = Album.arrivo(offer.id, offer.nome)
+            val apps = AppOrtix.elenco(this@CentroActivity)
             val root = volumi(this@CentroActivity).first().root
+            val note = centro.note()
+            fun free(relative: String) =
+                Sovrapposizione.di(File(root, relative).path, note) == Sovrapposizione.Nessuna
+            val long = Album.arrivo(offer.id, offer.nome)
+            val (own, app) = Centro.arrivo(offer.id, offer.nome, apps)
+            // La cartella dell'app può essere già sincronizzata per conto suo: allora questa le va accanto.
+            val taken = app != null && !free(own)
+            val relative = if (taken) long else own
+            if (Centro.vietata(relative, apps)) {
+                avviso("«${offer.nome}» non si sincronizza: resta solo su ogni telefono.")
+                return@launch
+            }
             val directory = File(root, relative)
-            val overlap = Sovrapposizione.di(directory.path, centro.note())
+            val overlap = Sovrapposizione.di(directory.path, note)
             // Un album può arrivare dentro Ortix/Foto già condivisa fra i propri dispositivi: quella lo salta.
             val parent = (overlap as? Sovrapposizione.Dentro)?.takeIf { Album.album(offer.id, offer.nome) }
                 ?.let { File(it.nota.percorso) }
@@ -318,23 +362,114 @@ class CentroActivity : Schermata() {
                 avviso("In «$relative» c'è già una cartella sincronizzata: rinominala prima di accettare.")
                 return@launch
             }
-            val full = if (directory.list().isNullOrEmpty()) "" else " Lì ci sono già dei file: si uniranno."
-            val alone = if (parent == null) "" else " «${parent.name}» non lo porterà sugli altri tuoi dispositivi."
-            question = Conferma(
-                "Accettare «${offer.nome}»?",
-                "Finirà in «$relative» nella memoria interna e resterà uguale su $from.$full$alone", "Accetta"
-            ) {
-                esegui("Cartella aggiunta") { commands ->
-                    if (parent != null) {
-                        Album.escludi(parent, directory)
-                        snapshot.folders.firstOrNull { RepositorySync.folderPath(it) == parent.path }
-                            ?.let { commands.scan(it.id) }
+            val target = app?.takeIf { !taken }
+            val installed = target != null &&
+                AppOrtix.installate(this@CentroActivity).any { it.pacchetto == target.pacchetto }
+            val assigned = target?.let { centro.assegnazioni.cartella(it.pacchetto) }?.takeIf { installed }
+            val same = assigned?.path.equals(directory.path, true)
+            arrival = Arrivo(
+                offer, from, snapshot, directory, target, installed && (assigned == null || same),
+                assigned?.takeIf { !same }, withContext(Dispatchers.IO) { centro.conDati(directory) },
+                File(root, long).takeIf { target != null && long != relative && free(long) }, parent,
+                if (taken) "«$own» è già sincronizzata per conto suo: questa le va accanto." else null
+            )
+        }
+    }
+
+    private fun accetta(arrival: Arrivo, separata: Boolean, soloRicezione: Boolean) {
+        val directory = arrival.separata?.takeIf { separata } ?: arrival.directory
+        val offer = arrival.offer
+        esegui("Cartella aggiunta") { commands ->
+            arrival.parent?.let { parent ->
+                Album.escludi(parent, directory)
+                arrival.snapshot.folders.firstOrNull { RepositorySync.folderPath(it) == parent.path }
+                    ?.let { commands.scan(it.id) }
+            }
+            Piano(
+                emptyList(),
+                listOf(
+                    CartellaDaCreare(
+                        offer.id, offer.nome, directory.path, false, listOf(offer.dispositivo), soloRicezione
+                    )
+                )
+            ).applica(commands)
+            // L'app la trova da sola: è la sua cartella, e ne vede lo stato.
+            if (!separata && arrival.assegna && arrival.app != null) {
+                centro.assegna(arrival.app, directory)
+                centro.segui(arrival.app.pacchetto, directory)
+            }
+        }
+    }
+
+    @Composable
+    private fun DialogoArrivo(arrival: Arrivo, close: () -> Unit) {
+        // Con dei file già lì non c'è una scelta già fatta: unire o tenere separata lo decide chi legge.
+        val ask = arrival.piena && arrival.separata != null
+        var separate by remember(arrival) { mutableStateOf<Boolean?>(if (ask) null else false) }
+        var receiveOnly by remember(arrival) { mutableStateOf(false) }
+        val app = arrival.app
+        AlertDialog(
+            onDismissRequest = close, title = { Text("Accettare «${arrival.offer.nome}»?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                    arrival.nota?.let { Text(it) }
+                    Text(
+                        (if (app != null) "È la cartella di ${app.nome}: va" else "Va") +
+                            " in «${breve(arrival.directory)}» e resterà uguale su ${arrival.from}." +
+                            if (arrival.parent == null) ""
+                            else " «${arrival.parent.name}» non lo porterà sugli altri tuoi dispositivi."
+                    )
+                    if (app != null && arrival.assegna) Text("${app.nome} la troverà da sola.")
+                    arrival.altra?.let {
+                        Text(
+                            "${app?.nome} ora usa «${breve(it)}»: resta lì. Per passare a questa, dopo, apri " +
+                                "«Cartelle delle app Ortix»."
+                        )
                     }
-                    Piano(
-                        emptyList(),
-                        listOf(CartellaDaCreare(offer.id, offer.nome, directory.path, false, listOf(offer.dispositivo)))
-                    ).applica(commands)
+                    if (ask) {
+                        Text("Lì ci sono già dei file.", style = MaterialTheme.typography.labelLarge)
+                        Scelta(
+                            separate == false, "Unisci",
+                            "Niente si perde: se due file hanno lo stesso nome resta il più recente e l'altro " +
+                                "rimane accanto come copia in conflitto."
+                        ) { separate = false }
+                        Scelta(
+                            separate == true, "Tieni separata",
+                            "Va in «${breve(arrival.separata!!)}» e i file di adesso non si toccano."
+                        ) { separate = true }
+                    } else if (arrival.piena) {
+                        Text("Lì ci sono già dei file: si uniranno.")
+                    }
+                    Text("Su questo telefono", style = MaterialTheme.typography.labelLarge)
+                    Scelta(!receiveOnly, "Invia e riceve", "Quello che cambi qui arriva anche agli altri.") {
+                        receiveOnly = false
+                    }
+                    Scelta(
+                        receiveOnly, "Solo ricezione",
+                        "Qui si vede soltanto: quello che cambi su questo telefono non va agli altri."
+                    ) { receiveOnly = true }
                 }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    close()
+                    accetta(arrival, separate == true, receiveOnly)
+                }, enabled = separate != null) { Text("Accetta") }
+            },
+            dismissButton = { TextButton(onClick = close) { Text("Annulla") } }
+        )
+    }
+
+    @Composable
+    private fun Scelta(selected: Boolean, title: String, text: String, onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RadioButton(selected, null)
+            Column(Modifier.padding(start = 12.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                Text(text, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -374,8 +509,15 @@ class CentroActivity : Schermata() {
                     startActivity(VersioniActivity.intent(this@CentroActivity, folder))
                 }) { Text("File conservati") }
             }
-            // Sola ricezione: si sceglie dalla pagina di Syncthing e da qui non si cambia.
-            if (!folder.sendsChanges) Text(
+            // Sola ricezione: si sceglie accettando la cartella, e da qui si può solo tornare a inviare.
+            if (folder.type == "receiveonly") TextButton(onClick = {
+                question = Conferma(
+                    "Inviare anche le modifiche?",
+                    "Quello che cambi o elimini in «${folder.name}» su questo telefono arriverà anche agli altri " +
+                        "dispositivi.", "Invia e riceve"
+                ) { esegui { it.setSendOnly(folder.id, false) } }
+            }) { Text("Solo ricezione") }
+            else if (!folder.sendsChanges) Text(
                 "Solo ricezione", Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
                 style = MaterialTheme.typography.labelLarge
             ) else TextButton(onClick = {

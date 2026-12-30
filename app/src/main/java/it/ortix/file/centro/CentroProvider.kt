@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import it.ortix.centro.CentroOrtix
+import it.ortix.centro.CentroOrtix.Codici
 import it.ortix.file.sync.RepositorySync
 import it.ortix.file.ui.CondivisioneActivity
 import it.ortix.file.ui.RichiestaActivity
@@ -40,7 +41,7 @@ class CentroProvider : ContentProvider() {
         try {
             val cursor = runBlocking {
                 val centro = Centro(context)
-                val assigned = centro.assegnazioni.cartella(app.pacchetto)
+                val assigned = centro.assegnazioni.cartella(app.pacchetto).takeIf { app.uso != Uso.MAI }
                 // Le letture con un percorso valgono solo per le cartelle che l'app può vedere.
                 val asked = uri.getQueryParameter("percorso")?.let { centro.consentita(app, it) }
                 when (segments[1]) {
@@ -68,8 +69,12 @@ class CentroProvider : ContentProvider() {
 
     private suspend fun stato(app: AppOrtix): MatrixCursor {
         val centro = Centro(context!!)
-        val directory = centro.assegnazioni.cartella(app.pacchetto)
-        val (code, text) = centro.codice(directory)
+        val directory = centro.assegnazioni.cartella(app.pacchetto).takeIf { app.uso != Uso.MAI }
+        val (code, text) = if (app.uso == Uso.MAI) {
+            Codici.NON_ASSEGNATA to "I dati di ${app.nome} restano solo su questo telefono: non si sincronizzano."
+        } else {
+            centro.codice(directory)
+        }
         val folder = directory?.let { centro.sincronizzazione(it).folder }
         val last = folder?.id?.ifEmpty { null }?.let { RepositorySync.get(context!!).lastReceived(it) }
         val cursor = MatrixCursor(
@@ -77,7 +82,7 @@ class CentroProvider : ContentProvider() {
         )
         cursor.addRow(
             arrayOf<Any?>(
-                code, text, directory?.path, centro.concedi(app.pacchetto)?.toString(), last ?: 0,
+                code, text, directory?.path, directory?.let { centro.concedi(app.pacchetto) }?.toString(), last ?: 0,
                 directory?.let { centro.conflitti(it).size } ?: 0
             )
         )
@@ -157,6 +162,8 @@ class CentroProvider : ContentProvider() {
             }
             CentroOrtix.METODO_RICHIEDI, CentroOrtix.METODO_CONDIVIDI, CentroOrtix.METODO_REVOCA,
             CentroOrtix.METODO_CONDIVIDI_CARTELLA -> {
+                // I dati di quest'app non si sincronizzano: nessuna schermata, l'app riceve «non si può».
+                if (app.uso == Uso.MAI) return null
                 // L'app riceve solo il modo di aprire la conferma, già intestata a lei.
                 val intent = if (method == CentroOrtix.METODO_CONDIVIDI_CARTELLA) {
                     // La schermata controlla il percorso: qui l'app propone soltanto.
