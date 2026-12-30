@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
+import it.ortix.file.centro.Album
 import it.ortix.file.centro.Centro
 import it.ortix.file.centro.Sovrapposizione
 import it.ortix.file.centro.Strada
@@ -297,30 +298,40 @@ class CentroActivity : Schermata() {
         }
     }
 
-    /** Se c'è già si aggiunge solo il dispositivo; altrimenti si crea «Ortix/nome». */
+    /** Se c'è già si aggiunge solo il dispositivo; altrimenti si crea «Ortix/nome», o «Ortix/Foto/titolo». */
     private fun accetta(offer: CartellaOfferta, from: String, snapshot: StSnapshot) {
         if (snapshot.folders.any { it.id == offer.id }) {
             esegui("Cartella condivisa") { it.share(offer.id, listOf(offer.dispositivo)) }
             return
         }
         lifecycleScope.launch {
-            val name = offer.nome.replace(Regex("[/\\\\:*?\"<>|\\x00-\\x1f]"), "_").trim(' ', '.').ifEmpty { "Cartella" }
-            val directory = File(volumi(this@CentroActivity).first().root, "Ortix/$name")
+            val relative = Album.arrivo(offer.id, offer.nome)
+            val root = volumi(this@CentroActivity).first().root
+            val directory = File(root, relative)
             val overlap = Sovrapposizione.di(directory.path, centro.note())
-            if (overlap != Sovrapposizione.Nessuna) {
-                avviso("In «Ortix/$name» c'è già una cartella sincronizzata: rinominala prima di accettare.")
+            // Un album può arrivare dentro Ortix/Foto già condivisa fra i propri dispositivi: quella lo salta.
+            val parent = (overlap as? Sovrapposizione.Dentro)?.takeIf { Album.album(offer.id, offer.nome) }
+                ?.let { File(it.nota.percorso) }
+            if (overlap != Sovrapposizione.Nessuna && parent == null) {
+                avviso("In «$relative» c'è già una cartella sincronizzata: rinominala prima di accettare.")
                 return@launch
             }
             val full = if (directory.list().isNullOrEmpty()) "" else " Lì ci sono già dei file: si uniranno."
+            val alone = if (parent == null) "" else " «${parent.name}» non lo porterà sugli altri tuoi dispositivi."
             question = Conferma(
                 "Accettare «${offer.nome}»?",
-                "Finirà in «Ortix/$name» nella memoria interna e resterà uguale su $from.$full", "Accetta"
+                "Finirà in «$relative» nella memoria interna e resterà uguale su $from.$full$alone", "Accetta"
             ) {
-                esegui("Cartella aggiunta") {
+                esegui("Cartella aggiunta") { commands ->
+                    if (parent != null) {
+                        Album.escludi(parent, directory)
+                        snapshot.folders.firstOrNull { RepositorySync.folderPath(it) == parent.path }
+                            ?.let { commands.scan(it.id) }
+                    }
                     Piano(
                         emptyList(),
                         listOf(CartellaDaCreare(offer.id, offer.nome, directory.path, false, listOf(offer.dispositivo)))
-                    ).applica(it)
+                    ).applica(commands)
                 }
             }
         }

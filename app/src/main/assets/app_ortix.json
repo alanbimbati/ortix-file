@@ -1,7 +1,7 @@
 {
   "versione": 1,
   "app": [
-    {"pacchetto": "casa.bilancio.app", "nome": "Ortix Bilancio", "cartella": "Bilancio", "impronte": ["62a0ae372b92278a04adcc8afa2d12c2ae26796a9dd8c62720ad550d252c9289"]},
+    {"pacchetto": "casa.bilancio.app", "nome": "Ortix Bilancio", "cartella": "Bilancio", "impronte": ["62a0ae372b92278a04adcc8afa2d12c2ae26796a9dd8c62720ad550d252c9289"], "comuni": ["Spesa"]},
     {"pacchetto": "dev.ortix.chitarra", "nome": "Ortix Chitarra", "cartella": "Chitarra", "impronte": ["b8ef3f6e766490afa69d66b5fa79683e1c882264ca31104e840daa1083e3c1ef"]},
     {"pacchetto": "com.craftanything.cronached20", "nome": "Cronache d20", "cartella": "Cronache d20", "impronte": ["95cd3d67e979f059e48bd3866b2268eda4c2b6235657f06c47f67c1f47e0f97b"], "proposta": false},
     {"pacchetto": "dev.ortix.libreria", "nome": "Ortix Libreria", "cartella": "Libreria", "impronte": ["bce7f2281cd956907824ab3061d07e11e8f6517b2f49527f8865b9503e09775c"]},
@@ -18,6 +18,7 @@
     {"pacchetto": "it.astrobridge.app", "nome": "Ortix Smartwatch", "cartella": "Smartwatch", "impronte": ["708e55b70a75a70565374098c14ff5498740e0c2faee88e9bf44095968844987"]},
     {"pacchetto": "it.ortix.tastiera", "nome": "Ortix Tastiera", "cartella": "Tastiera", "impronte": ["9e420f859f93bb4a214dca34d4d7e26ddd361134d066ab8c017fd25b58d7f9b8"]},
     {"pacchetto": "it.ortix.telefono", "nome": "Ortix Telefono", "cartella": "Telefono", "impronte": ["01a28ac7634b55c751e8e0c24b73ca75f278b99d0e71400b6d298329661cc72a"]},
+    {"pacchetto": "it.ortix.voce", "nome": "Ortix Voce", "cartella": "Spesa", "impronte": ["716b0890d427634ac0a44fafe68e050b7c1b59563c8953836f5227cb680b8ac4"]},
     {"pacchetto": "com.velocitrack.app", "nome": "Ortix Moto", "cartella": "Moto", "impronte": ["1518d6a770bd4414783054aa29794559351c022815922c09e27cd012bb680bb7"]},
     {"pacchetto": "dev.ortix.wallet", "nome": "Ortix Wallet", "cartella": "", "impronte": ["31ecc6ce7c8763fa5ecb92fb1c491ccf9451ecc4b0547643899b723b2a2f9ffc"]}
   ]

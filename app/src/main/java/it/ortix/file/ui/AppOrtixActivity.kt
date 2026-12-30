@@ -134,6 +134,8 @@ class AppOrtixActivity : Schermata() {
     @Composable
     override fun Contenuto() {
         val version by repository.version.collectAsState()
+        // Letto qui perché la schermata si rifaccia al ritorno dal permesso: nell'elenco non basterebbe.
+        val access = remember(changes) { haAccessoAiFile() }
         val data by produceState<Dati?>(null, version, changes) {
             value = withContext(Dispatchers.IO) {
                 Dati(
@@ -171,7 +173,7 @@ class AppOrtixActivity : Schermata() {
                         )
                     }
                 }
-                if (!haAccessoAiFile()) {
+                if (!access) {
                     item { ServeAccesso { changes++ } }
                     return@LazyColumn
                 }
@@ -328,6 +330,8 @@ class RichiestaActivity : Schermata() {
         }
         var devices by remember { mutableStateOf<Set<String>>(emptySet()) }
         var busy by remember { mutableStateOf(false) }
+        // Letto qui perché la schermata si rifaccia al ritorno dal permesso: nell'elenco non basterebbe.
+        val access = remember(changes) { haAccessoAiFile() }
         val data by produceState<Pair<List<CartellaNota>, List<StDevice>>?>(null, changes) {
             value = if (haAccessoAiFile()) centro.note() to centro.dispositivi() else null
         }
@@ -341,7 +345,7 @@ class RichiestaActivity : Schermata() {
                 Modifier.padding(padding).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (!haAccessoAiFile()) {
+                if (!access) {
                     item { ServeAccesso { changes++ } }
                     return@LazyColumn
                 }
@@ -383,6 +387,10 @@ class RichiestaActivity : Schermata() {
                                 )
                                 busy = false
                                 if (error != null) return@launch avviso(error)
+                                // Condivisa con la sua conferma: l'app ne vede lo stato anche se poi cambia cartella.
+                                if (overlap != Sovrapposizione.Nessuna || known.any { it.id in devices }) {
+                                    centro.segui(app.pacchetto, directory)
+                                }
                                 setResult(Activity.RESULT_OK)
                                 finish()
                             }

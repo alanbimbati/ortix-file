@@ -1,5 +1,7 @@
 # Collegare un'app Ortix al centro di sincronizzazione
 
+Contratto attuale, con le funzioni per più cartelle: [contratto-centro.md](contratto-centro.md).
+
 Ortix sa quale cartella è di ogni app e se è uguale sugli altri dispositivi. Con questo client l'app lo chiede: niente chiave da copiare, niente impostazioni.
 
 Se Ortix manca, è una versione vecchia o non riconosce l'app, il client risponde «non disponibile» e l'app continua come prima.
@@ -59,6 +61,9 @@ if (stato.disponibile && stato.getAssegnata()) mostra(stato.spiegazione);
 | `richiediCartella(activity, percorso)` | Apre la conferma in Ortix, con `percorso` facoltativo come proposta dell'app; al ritorno si rilegge `stato()` |
 | `richiediCondivisione(activity)` | Apre in Ortix la schermata di condivisione della cartella dell'app (Ortix 0.5.0) |
 | `richiediRevoca(activity)` | Apre in Ortix la conferma per smettere di condividerla (Ortix 0.5.0) |
+| `contratto()` | 0, 1 o 2: che cosa sa fare l'Ortix installato (Ortix 0.9.0) |
+| `richiediCondivisioneCartella(activity, percorso, tipo, titolo)` | Condividere una cartella che non diventa quella dell'app, per esempio un album |
+| `cartelle()`, `cartella(percorso)`, `dispositivi(percorso)`, `conflitti(percorso)`, `ignorati(percorso)` | Lo stato di più cartelle: vedi [contratto-centro.md](contratto-centro.md) |
 | `osserva { }` / `smetti()` | Avviso a ogni cambiamento; da usare in `onResume` e `onPause` |
 
 **«Sincronizzato» si scrive solo con `stato.aggiornata`**: un altro dispositivo è collegato adesso e ha tutto. `collegata` vuol dire condivisa, ma senza conferma in questo momento.

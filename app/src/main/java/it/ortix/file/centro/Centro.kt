@@ -142,20 +142,98 @@ class Centro(context: Context) {
     /** Crea la condivisione o aggiunge dispositivi a quella che c'è. Solo dopo una conferma. */
     @Throws(IOException::class)
     suspend fun condividi(
-        stato: Condivisione, nome: String, soloInvio: Boolean, devices: List<DispositivoInAttesa>
+        stato: Condivisione, nome: String, soloInvio: Boolean, devices: List<DispositivoInAttesa>,
+        nuovo: String? = null
     ) {
         check(stato.rapporto == Sovrapposizione.Nessuna || stato.id != null)
         applica(
             Piano(
                 devices, listOf(
                     CartellaDaCreare(
-                        stato.id ?: nuovoId(nome), stato.nome ?: nome, stato.percorso.path, soloInvio,
+                        stato.id ?: nuovo ?: nuovoId(nome), stato.nome ?: nome, stato.percorso.path, soloInvio,
                         devices.map { it.id }
                     )
                 )
             )
         )
     }
+
+    /** Identificativo ed etichetta di un album che si sta per condividere; scrive la scheda se manca. */
+    @Throws(IOException::class)
+    suspend fun album(directory: File, tipo: String, titolo: String?): Album.Condivisa = withContext(Dispatchers.IO) {
+        val used = snapshotNoto()?.folders.orEmpty().associate { it.id to RepositorySync.folderPath(it) } +
+            engine.coda().flatMap { it.cartelle }.associate { it.id to it.percorso }
+        Album.prepara(directory, tipo, titolo, used, { Motore.casuale(4) })
+    }
+
+    fun segui(pacchetto: String, directory: File) {
+        assegnazioni.segui(pacchetto, directory.canonicalFile)
+        Osservatore.segnala(context)
+    }
+
+    /** La cartella degli album e dei file dell'app in `Ortix/`, se ne ha una. */
+    private fun propria(app: AppOrtix): File? {
+        if (app.cartella.isEmpty()) return null
+        @Suppress("DEPRECATION")
+        return File(Environment.getExternalStorageDirectory(), "Ortix/${app.cartella}")
+    }
+
+    /** Le cartelle che l'elenco delle app dichiara in comune con un'altra app. */
+    private fun comuni(app: AppOrtix): List<String> {
+        if (app.comuni.isEmpty()) return emptyList()
+        @Suppress("DEPRECATION")
+        val apps = AppOrtix.elenco(context)
+        return AppOrtix.comuni(
+            app, apps,
+            apps.associate { other ->
+                other.pacchetto to
+                    listOfNotNull(assegnazioni.cartella(other.pacchetto)?.path) + assegnazioni.seguite(other.pacchetto)
+            },
+            Environment.getExternalStorageDirectory().path
+        )
+    }
+
+    /**
+     * Crea la cartella che un'app chiede di condividere, se è la sua in `Ortix/` (o ci sta dentro) e non c'è
+     * ancora: un'app senza file suoi non l'ha mai scritta. Le altre cartelle devono esistere già.
+     */
+    fun preparaPropria(app: AppOrtix, directory: File): Boolean {
+        val own = propria(app) ?: return false
+        if (!Album.visibile(directory.path, listOf(own.path))) return false
+        return directory.isDirectory || directory.mkdirs()
+    }
+
+    /** [percorso] se quell'app ne può sapere lo stato, altrimenti null. */
+    fun consentita(app: AppOrtix, percorso: String): File? {
+        val roots = listOfNotNull(assegnazioni.cartella(app.pacchetto), propria(app)).map { it.path } +
+            assegnazioni.seguite(app.pacchetto) + comuni(app)
+        val directory = File(percorso)
+        if (!directory.isAbsolute || !Album.visibile(percorso, roots)) return null
+        // Un collegamento simbolico non deve portare fuori.
+        val real = directory.canonicalFile
+        return real.takeIf { Album.visibile(it.path, roots.map { root -> File(root).canonicalPath }) }
+    }
+
+    /** Cartelle di cui l'app può sapere lo stato, e se ognuna è condivisa. */
+    suspend fun cartelle(app: AppOrtix): List<Pair<File, Boolean>> = withContext(Dispatchers.IO) {
+        val shared = condivise()
+        val own = propria(app)?.path
+        val paths = listOfNotNull(assegnazioni.cartella(app.pacchetto)?.path) +
+            assegnazioni.seguite(app.pacchetto).sorted() + comuni(app).filter { File(it).isDirectory } +
+            shared.map { it.percorso }.filter { own != null && it.startsWith("$own/") }
+        paths.distinctBy { it.lowercase() }.map { File(it) to condivisa(it, shared) }
+    }
+
+    suspend fun condivise(): List<CartellaNota> = withContext(Dispatchers.IO) {
+        snapshotNoto()?.folders.orEmpty().map { CartellaNota(it.name, RepositorySync.folderPath(it)) } +
+            engine.coda().flatMap { it.cartelle }.map { CartellaNota(it.nome, it.percorso) }
+    }
+
+    fun condivisa(percorso: String, note: List<CartellaNota>): Boolean =
+        when (Sovrapposizione.di(percorso, note)) {
+            is Sovrapposizione.Uguale, is Sovrapposizione.Dentro -> true
+            else -> false
+        }
 
     /** Smette di tenere uguale la cartella con tutti. I file restano dove sono. */
     @Throws(IOException::class)

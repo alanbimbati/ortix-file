@@ -3,6 +3,7 @@ package it.ortix.file.centro
 import it.ortix.centro.CentroOrtix.Codici
 import it.ortix.file.sync.SyncState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -45,6 +46,41 @@ class CentroTest {
         assertTrue("com.craftanything.cronached20" in assegnate && "it.orologiopraga.app" !in assegnate)
         val cronache = apps.first { it.pacchetto == "com.craftanything.cronached20" }
         assertEquals(cronache, recognize(cronache.pacchetto, listOf(cronache.pacchetto), cronache.impronte.single()))
+    }
+
+    /** La lista della spesa: la cartella è di Voce, Bilancio ne vede lo stato; le finanze restano di Bilancio. */
+    @Test fun laSpesaÈInComuneFraBilancioEVoce() {
+        val voce = apps.single { it.pacchetto == "it.ortix.voce" }
+        val bilancio = apps.single { it.pacchetto == "casa.bilancio.app" }
+        assertEquals("Ortix Voce", voce.nome)
+        assertEquals("Ortix/Spesa", Centro.relativa(voce.cartella))
+        assertTrue(voce.proposta)
+        assertEquals(voce, recognize(voce.pacchetto, listOf(voce.pacchetto), voce.impronte.single()))
+        // Solo le coppie dichiarate, e ogni nome è la cartella di un'altra app.
+        assertEquals(listOf(bilancio), apps.filter { it.comuni.isNotEmpty() })
+        assertEquals(setOf("Spesa"), bilancio.comuni)
+        assertTrue(apps.all { app -> app.comuni.all { name -> apps.any { it.cartella == name && it != app } } })
+
+        val memory = "/storage/emulated/0"
+        val finances = mapOf(bilancio.pacchetto to "$memory/Ortix/Bilancio")
+        val folders = finances.mapValues { listOf(it.value) }
+        // Finché Voce non ha scelto altro vale la cartella proposta, che è anche quella di Bilancio 1.17.1.
+        assertEquals(listOf("$memory/Ortix/Spesa"), AppOrtix.comuni(bilancio, apps, folders, memory))
+        // Poi anche quella che Voce ha avuto o ha fatto condividere.
+        val chosen = folders + (voce.pacchetto to listOf("$memory/Documents/Spesa Ortix"))
+        val common = AppOrtix.comuni(bilancio, apps, chosen, memory)
+        assertEquals(listOf("$memory/Documents/Spesa Ortix", "$memory/Ortix/Spesa"), common)
+        assertTrue(Album.visibile("$memory/Documents/Spesa Ortix", common))
+        assertFalse(Album.visibile("$memory/Ortix/Note", common))
+        assertFalse(Album.visibile("$memory/Ortix/Bilancio", AppOrtix.comuni(voce, apps, chosen, memory)))
+        // Non vale al contrario, né per le altre app.
+        assertTrue(AppOrtix.comuni(voce, apps, chosen, memory).isEmpty())
+        assertTrue(AppOrtix.comuni(note, apps, chosen, memory).isEmpty())
+        // Voce non prende le finanze, né una cartella dentro o attorno.
+        for (path in listOf("$memory/Ortix/Bilancio", "$memory/Ortix/Bilancio/Spesa", "$memory/Ortix")) {
+            assertEquals(bilancio.pacchetto, occupata(path, voce.pacchetto, finances))
+        }
+        assertNull(occupata("$memory/Ortix/Spesa", voce.pacchetto, finances))
     }
 
     /** VelociTrack è diventata Ortix Moto: stesso pacchetto e stessa firma, di nuovo proposta, cartella Ortix/Moto. */

@@ -31,10 +31,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
+import it.ortix.file.centro.Album
 import it.ortix.file.centro.AppOrtix
 import it.ortix.file.centro.Centro
 import it.ortix.file.centro.Condivisione
 import it.ortix.file.centro.Sovrapposizione
+import it.ortix.file.centro.proponibile
 import it.ortix.file.motore.Motore
 import it.ortix.file.sync.DispositivoInAttesa
 import it.ortix.file.sync.StDevice
@@ -47,7 +49,8 @@ import java.io.IOException
 /**
  * Condividere una cartella, o smettere. Ci si arriva dalle schermate di Ortix, oppure dal
  * PendingIntent che [it.ortix.file.centro.CentroProvider] prepara dopo aver riconosciuto l'app che
- * chiede: in quel caso la cartella si assegna anche all'app.
+ * chiede: in quel caso la cartella si assegna anche all'app. Con `condividi_cartella` l'app chiede per
+ * una cartella qualunque (un album): non si assegna, l'app ne vede solo lo stato.
  */
 class CondivisioneActivity : Schermata() {
     private val centro by lazy { Centro(this) }
@@ -69,9 +72,16 @@ class CondivisioneActivity : Schermata() {
             return
         }
         val revoke = intent.getBooleanExtra(REVOCA, false)
+        val asked = intent.getBooleanExtra(CARTELLA, false)
+        val type = intent.getStringExtra(TIPO)
+        val title = intent.getStringExtra(TITOLO)?.trim()?.take(100)?.ifEmpty { null }
         var directory by remember { mutableStateOf(iniziale(app)) }
         val target = directory
-        if (target == null) {
+        // Il percorso proposto da un'app si controlla: deve essere una cartella vera e non privata.
+        if (target == null || asked && (!proponibile(target.path, volumi(this).map { it.root.path }) ||
+                haAccessoAiFile() && !target.isDirectory && !(app != null && centro.preparaPropria(app, target)))
+        ) {
+            if (asked) avviso("Questa cartella non si può condividere.")
             finish()
             return
         }
@@ -81,6 +91,8 @@ class CondivisioneActivity : Schermata() {
         var question by remember { mutableStateOf<Conferma?>(null) }
         val version by repository.version.collectAsState()
         val engine by Motore.stato.collectAsState()
+        // Letto qui perché la schermata si rifaccia al ritorno dal permesso: nell'elenco non basterebbe.
+        val access = remember(changes) { haAccessoAiFile() }
         val data by produceState<Dati?>(null, target, version, changes, engine) {
             if (!haAccessoAiFile()) return@produceState
             val state = centro.condivisione(target)
@@ -98,7 +110,7 @@ class CondivisioneActivity : Schermata() {
                 chosen = chosen + it.id
             }
         }
-        val name = voce(target)?.titolo ?: target.name
+        val name = title ?: voce(target)?.titolo ?: target.name
 
         /** Esegue, poi torna a chi ha chiesto. */
         fun run(done: String, block: suspend () -> Unit) {
@@ -122,7 +134,7 @@ class CondivisioneActivity : Schermata() {
                 Modifier.padding(padding).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (!haAccessoAiFile()) {
+                if (!access) {
                     item { ServeAccesso { changes++ } }
                     return@LazyColumn
                 }
@@ -134,8 +146,12 @@ class CondivisioneActivity : Schermata() {
                     Riquadro {
                         if (app != null) {
                             Text(
-                                if (revoke) "${app.nome} chiede di smettere di condividere."
-                                else "${app.nome} chiede di condividere la sua cartella. Decidi tu con chi."
+                                when {
+                                    revoke -> "${app.nome} chiede di smettere di condividere."
+                                    asked -> "${app.nome} chiede di condividere «$name». Decidi tu con chi: " +
+                                        "${app.nome} vedrà solo se è aggiornata."
+                                    else -> "${app.nome} chiede di condividere la sua cartella. Decidi tu con chi."
+                                }
                             )
                         }
                         Text(
@@ -160,7 +176,7 @@ class CondivisioneActivity : Schermata() {
                                 )
                             }
                         }
-                        if (app != null && !revoke && !shared) {
+                        if (app != null && !revoke && !shared && !asked) {
                             TextButton(onClick = { picker.launch(null) }) { Text("Cambia cartella") }
                         }
                     }
@@ -226,11 +242,18 @@ class CondivisioneActivity : Schermata() {
                         Button(
                             onClick = {
                                 run("Condivisa. Accettala anche sull'altro dispositivo.") {
+                                    val album = type?.takeIf { state.id == null }
+                                        ?.let { centro.album(state.percorso, it, title) }
                                     centro.condividi(
-                                        state, "$name di ${Motore.nomeTelefono(this@CondivisioneActivity)}",
-                                        voce(state.percorso)?.soloInvio == true, devices
+                                        state,
+                                        album?.nome ?: "$name di ${Motore.nomeTelefono(this@CondivisioneActivity)}",
+                                        voce(state.percorso)?.soloInvio == true || Album.fotocamera(state.percorso.path),
+                                        devices, album?.id
                                     )
-                                    app?.let { centro.assegna(it, state.percorso) }
+                                    app?.let {
+                                        if (!asked) centro.assegna(it, state.percorso)
+                                        centro.segui(it.pacchetto, state.percorso)
+                                    }
                                 }
                             },
                             Modifier.fillMaxWidth(), enabled = !busy && devices.isNotEmpty()
@@ -239,11 +262,18 @@ class CondivisioneActivity : Schermata() {
                 }
                 // Senza niente di nuovo da condividere l'app può comunque imparare dov'è la sua cartella.
                 if (app != null && !revoke && (shared || state.rapporto is Sovrapposizione.Dentro) &&
-                    centro.assegnazioni.cartella(app.pacchetto) != state.percorso
+                    if (asked) {
+                        state.percorso.path !in centro.assegnazioni.seguite(app.pacchetto)
+                    } else {
+                        centro.assegnazioni.cartella(app.pacchetto) != state.percorso
+                    }
                 ) {
                     item {
                         OutlinedButton(onClick = {
-                            run("Cartella collegata a ${app.nome}") { centro.assegna(app, state.percorso) }
+                            run("Cartella collegata a ${app.nome}") {
+                                if (!asked) centro.assegna(app, state.percorso)
+                                centro.segui(app.pacchetto, state.percorso)
+                            }
                         }, Modifier.fillMaxWidth()) { Text("Fai vedere lo stato a ${app.nome}") }
                     }
                 }
@@ -258,7 +288,7 @@ class CondivisioneActivity : Schermata() {
                             ) {
                                 run("Non è più condivisa") {
                                     centro.smetti(state)
-                                    app?.let { centro.togli(it.pacchetto) }
+                                    if (!asked) app?.let { centro.togli(it.pacchetto) }
                                 }
                             }
                         }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Smetti di condividere") }
@@ -297,6 +327,15 @@ class CondivisioneActivity : Schermata() {
         private const val PERCORSO = "percorso"
         private const val PACCHETTO = "pacchetto"
         private const val REVOCA = "revoca"
+        private const val CARTELLA = "cartella"
+        private const val TIPO = "tipo"
+        private const val TITOLO = "titolo"
+
+        /** L'app [packageName] chiede di condividere [percorso] senza farsela assegnare. */
+        fun intent(context: Context, packageName: String, percorso: String, tipo: String?, titolo: String?): Intent =
+            Intent(context, CondivisioneActivity::class.java).setAction("$packageName/$percorso")
+                .putExtra(PACCHETTO, packageName).putExtra(PERCORSO, File(percorso).canonicalPath)
+                .putExtra(CARTELLA, true).putExtra(TIPO, tipo).putExtra(TITOLO, titolo)
 
         fun intent(context: Context, directory: File): Intent =
             Intent(context, CondivisioneActivity::class.java).putExtra(PERCORSO, directory.path)

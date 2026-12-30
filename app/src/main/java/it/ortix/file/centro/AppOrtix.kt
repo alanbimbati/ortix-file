@@ -14,7 +14,12 @@ data class AppOrtix(
     val cartella: String,
     val impronte: Set<String>,
     /** Falso per le app che non sono Ortix: restano riconosciute, ma non si offrono a chi non le ha già collegate. */
-    val proposta: Boolean = true
+    val proposta: Boolean = true,
+    /**
+     * Cartelle di altre app (il loro nome in `cartella`) in cui anche quest'app tiene dei file: ne vede lo
+     * stato. Vale solo per le coppie scritte nell'elenco, come la lista della spesa di Bilancio e Voce.
+     */
+    val comuni: Set<String> = emptySet()
 ) {
     companion object {
         @Volatile private var loaded: List<AppOrtix>? = null
@@ -28,7 +33,12 @@ data class AppOrtix(
         private fun prova(): List<AppOrtix> = if (BuildConfig.IMPRONTA_PROVA.isEmpty()) {
             emptyList()
         } else {
-            listOf(AppOrtix("it.ortix.prova", "App di prova", "Prova", setOf(BuildConfig.IMPRONTA_PROVA)))
+            listOf(
+                AppOrtix(
+                    "it.ortix.prova", "App di prova", "Prova", setOf(BuildConfig.IMPRONTA_PROVA),
+                    comuni = setOf("Calendario")
+                )
+            )
         }
 
         fun leggi(text: String): List<AppOrtix> {
@@ -38,10 +48,25 @@ data class AppOrtix(
                 AppOrtix(
                     json.getString("pacchetto"), json.getString("nome"), json.getString("cartella"),
                     List(prints.length()) { prints.getString(it).lowercase() }.toSet(),
-                    json.optBoolean("proposta", true)
+                    json.optBoolean("proposta", true),
+                    json.optJSONArray("comuni")?.let { names -> List(names.length()) { names.getString(it) }.toSet() }
+                        .orEmpty()
                 )
             }
         }
+
+        /**
+         * Le cartelle in comune che [app] può vedere: quelle che l'altra app della coppia ha avuto o ha fatto
+         * condividere, e `Ortix/<nome>`, dove nasce se nessuno ha scelto altro. Codice puro.
+         *
+         * @param cartelle per ogni pacchetto, i percorsi assegnati o seguiti.
+         */
+        fun comuni(
+            app: AppOrtix, apps: List<AppOrtix>, cartelle: Map<String, Collection<String>>, memoria: String
+        ): List<String> = app.comuni.flatMap { name ->
+            apps.filter { it.cartella == name && it.pacchetto != app.pacchetto }
+                .flatMap { cartelle[it.pacchetto].orEmpty() } + "${memoria.trimEnd('/')}/Ortix/$name"
+        }.distinct()
 
         /** Le app che hanno una riga tra le cartelle: quelle proposte e quelle che una cartella l'hanno già. */
         fun conCartella(apps: List<AppOrtix>, assegnata: (String) -> Boolean): List<AppOrtix> =

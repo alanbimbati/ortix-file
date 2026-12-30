@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.provider.DocumentsContract;
 import android.util.Log;
 import android.widget.Button;
@@ -43,6 +44,14 @@ public class ProvaActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(32, 330, 32, 32);
         page.addView(chiedi);
+        for (String album : new String[]{"Gita", "Famiglia"}) {
+            Button condividi = new Button(this);
+            condividi.setText("Condividi l'album " + album);
+            condividi.setOnClickListener(v -> new Thread(() -> dico("chiesta=" + centro.richiediCondivisioneCartella(
+                    this, new File(Environment.getExternalStorageDirectory(), "Pictures/" + album).getPath(),
+                    CentroOrtix.ALBUM_FOTO, album))).start());
+            page.addView(condividi);
+        }
         page.addView(scrivi);
         page.addView(spia);
         page.addView(testo);
@@ -89,6 +98,17 @@ public class ProvaActivity extends Activity {
                     text.append("\nerrore=").append(e);
                 }
             }
+            text.append("\ncontratto=").append(centro.contratto());
+            for (CentroOrtix.Cartella c : centro.cartelle()) {
+                text.append("\ncartella ").append(c.percorso).append(" codice=").append(c.codice)
+                        .append(" condivisa=").append(c.condivisa).append(" assegnata=").append(c.assegnata)
+                        .append(" album=").append(c.albumId).append(" conflitti=").append(c.conflitti);
+                for (CentroOrtix.Dispositivo d : centro.dispositivi(c.percorso)) {
+                    text.append(" [").append(d.nome).append(" collegato=").append(d.collegato).append(']');
+                }
+            }
+            File fuori = new File(Environment.getExternalStorageDirectory(), "Documents");
+            text.append("\nfuori=").append(centro.cartella(fuori.getPath()) == null ? "negata" : "VISIBILE");
             if (!stato.disponibile) text.append("\nRipiego: ").append(ripiego());
             dico(text.toString());
         }).start();
@@ -96,7 +116,7 @@ public class ProvaActivity extends Activity {
 
     /** Come fanno oggi le app senza Ortix File: guardano il segnale e lo spiegano. */
     private String ripiego() {
-        File marker = new File("/storage/emulated/0/Ortix/Prova/.stfolder");
+        File marker = new File(Environment.getExternalStorageDirectory(), "Ortix/Prova/.stfolder");
         return marker.exists() ? "collegata a Syncthing (.stfolder)" : "nessun segnale .stfolder";
     }
 
