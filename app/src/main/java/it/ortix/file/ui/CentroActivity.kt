@@ -414,7 +414,12 @@ class CentroActivity : Schermata() {
                 Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                     arrival.nota?.let { Text(it) }
                     Text(
-                        (if (app != null) "È la cartella di ${app.nome}: va" else "Va") +
+                        (when {
+                            app == null -> "Va"
+                            app.cartella in AppOrtix.DI_ANDROID ->
+                                "Sono i dati di ${app.nome} (storico e podcast, non i brani): vanno"
+                            else -> "È la cartella di ${app.nome}: va"
+                        }) +
                             " in «${breve(arrival.directory)}» e resterà uguale su ${arrival.from}." +
                             if (arrival.parent == null) ""
                             else " «${arrival.parent.name}» non lo porterà sugli altri tuoi dispositivi."

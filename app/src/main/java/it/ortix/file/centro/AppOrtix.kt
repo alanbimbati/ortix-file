@@ -39,6 +39,15 @@ data class AppOrtix(
         /** Le cartelle che non nascono in `Ortix/`: per queste app valgono quelle che Android ha già. */
         val DI_ANDROID = setOf("Foto", "Musica")
 
+        /** Fra quelle, l'app che tiene comunque dei dati suoi in `Ortix/<Nome>` (storico e podcast). */
+        const val DATI_IN_ORTIX = "Musica"
+
+        /**
+         * L'identificativo con cui Ortix condivide la cartella dei brani di Android: comincia con «musica-».
+         * Quella dei dati dell'app, condivisa come «Musica di <telefono>», comincia con «musicadi…».
+         */
+        fun brani(id: String): Boolean = id.startsWith("musica-", true)
+
         /**
          * I nomi in `Ortix/` che non si condividono mai: quelli delle app i cui dati non si sincronizzano.
          * Codice puro.
@@ -109,16 +118,18 @@ data class AppOrtix(
         /**
          * L'app a cui appartiene una cartella offerta da un altro dispositivo, dall'etichetta: «Calendario»,
          * «Ortix Calendario» o «Calendario di <telefono>». Solo le app con la cartella in `Ortix/<Nome>`:
-         * Foto e Musica usano le cartelle di Android, dove non si versa il telefono di un altro. Codice puro.
+         * Foto usa le cartelle di Android, dove non si versa il telefono di un altro. Musica ha in
+         * `Ortix/Musica` storico e podcast: si riconosce solo con l'[id] dell'offerta, perché «Musica di
+         * <telefono>» è anche il nome con cui viaggiano i brani, che restano fuori. Codice puro.
          */
-        fun daOfferta(etichetta: String, apps: List<AppOrtix>): AppOrtix? {
+        fun daOfferta(etichetta: String, apps: List<AppOrtix>, id: String? = null): AppOrtix? {
             val label = etichetta.trim()
             // Anche il nome del telefono può contenere « di ».
             val names = generateSequence(label.indexOf(" di ")) { label.indexOf(" di ", it + 1) }
                 .takeWhile { it >= 0 }.map { label.substring(0, it).trim() }.toList() + label
             return apps.firstOrNull { app ->
                 app.cartella.isNotEmpty() && app.uso != Uso.MAI && app.proposta &&
-                    app.cartella !in DI_ANDROID &&
+                    (app.cartella !in DI_ANDROID || app.cartella == DATI_IN_ORTIX && id != null && !brani(id)) &&
                     names.any { it.equals(app.cartella, true) || it.equals(app.nome, true) }
             }
         }

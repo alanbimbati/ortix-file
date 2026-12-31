@@ -320,4 +320,25 @@ class CentroTest {
         it.ortix.file.motore.Piano.ripulisci(directory)
         assertEquals("mie\n", File(directory, ".stignore").readText())
     }
+
+    // 0.9.3
+
+    @Test fun iDatiDiMusicaSiRiconosconoMaIBraniNo() {
+        val musica = app("it.ortix.musica")
+        // Condivisa da Ortix come «Musica di <telefono>»: l'identificativo nasce dal nome intero.
+        assertEquals("Ortix/Musica" to musica, Centro.arrivo("musicaditele-abcde-fghij", "Musica di Telefono", apps))
+        assertEquals("Ortix/Musica" to musica, Centro.arrivo("musicadia-abcde-fghij", "Musica di A", apps))
+        assertEquals(musica, AppOrtix.daOfferta("Ortix Musica", apps, "ortixmusica-abcde-fghij"))
+        // La cartella dei brani di Android resta fuori, e senza identificativo non si indovina.
+        assertEquals(
+            "Ortix/Musica di Telefono" to null, Centro.arrivo("musica-abcde-fghij", "Musica di Telefono", apps)
+        )
+        assertNull(AppOrtix.daOfferta("Musica di Telefono", apps))
+        // Un album di musica resta un album; Foto non cambia.
+        assertEquals("Ortix/Musica/Estate" to null, Centro.arrivo("musica-estate-ab12", "Musica · Estate", apps))
+        assertEquals("Ortix/Foto di Telefono" to null, Centro.arrivo("fotoditelefo-abcde-fghij", "Foto di Telefono", apps))
+        // I brani condivisi da qui non si propongono all'app come cartella dei dati.
+        val shared = listOf(CartellaNota("Musica di Telefono", "/m/Music"))
+        assertTrue(AppOrtix.arrivate(musica, apps, shared, null).isEmpty())
+    }
 }

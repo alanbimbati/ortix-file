@@ -156,12 +156,22 @@ class Centro(context: Context) {
             Piano(
                 devices, listOf(
                     CartellaDaCreare(
-                        stato.id ?: nuovo ?: nuovoId(nome), stato.nome ?: nome, stato.percorso.path, soloInvio,
+                        stato.id ?: nuovo ?: nuovoId(nomePerId(stato.percorso, nome)), stato.nome ?: nome, stato.percorso.path, soloInvio,
                         devices.map { it.id }
                     )
                 )
             )
         )
+    }
+
+    /**
+     * La cartella dei brani di Android ha sempre un identificativo che comincia con «musica-», da qualunque
+     * schermata la si condivida: chi la riceve la distingue così dai dati di Ortix Musica.
+     */
+    private fun nomePerId(directory: File, nome: String): String {
+        @Suppress("DEPRECATION")
+        val music = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+        return if (directory.path.equals(music.path, true)) "Musica" else nome
     }
 
     /** Identificativo ed etichetta di un album che si sta per condividere; scrive la scheda se manca. */
@@ -389,7 +399,7 @@ class Centro(context: Context) {
          */
         fun arrivo(id: String, etichetta: String, apps: List<AppOrtix>): Pair<String, AppOrtix?> {
             if (Album.album(id, etichetta)) return Album.arrivo(id, etichetta) to null
-            val app = AppOrtix.daOfferta(etichetta, apps)
+            val app = AppOrtix.daOfferta(etichetta, apps, id)
             return (app?.let { "Ortix/${it.cartella}" } ?: Album.arrivo(id, etichetta)) to app
         }
 
